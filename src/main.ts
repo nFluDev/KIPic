@@ -1,7 +1,8 @@
 import "@fontsource-variable/bricolage-grotesque";
 import "./styles.css";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
+import { currentMonitor, getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
 
 type Theme = "auto" | "light" | "dark";
 type Settings = { theme: Theme; count: number; shortcut: string };
@@ -29,13 +30,28 @@ async function save() {
 }
 
 let toastTimer = 0;
-function say(message: string) {
+function say(message: string, ms = 1800) {
   // Kapalı panelde bildirime yer yok; ipucu metninde gösterilir.
   if (!stage.offsetHeight) return void (text.placeholder = message);
   toast.textContent = message;
   toast.classList.add("on");
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => toast.classList.remove("on"), 1800);
+  toastTimer = window.setTimeout(() => toast.classList.remove("on"), ms);
+}
+
+// Büyüyen panel ekranın altından taşarsa yukarı kayar; küçülünce yerine döner.
+let homeY: number | null = null;
+async function keepOnScreen(height: number) {
+  const win = getCurrentWindow();
+  const [pos, monitor] = await Promise.all([win.outerPosition(), currentMonitor()]);
+  if (!monitor) return;
+  const { position: top, size } = monitor.workArea;
+  const tall = height * monitor.scaleFactor;
+  const bottom = top.y + size.height;
+  const y = homeY ?? pos.y;
+  const wanted = Math.max(top.y, Math.min(y, bottom - tall));
+  if (wanted !== pos.y) await win.setPosition(new PhysicalPosition(pos.x, wanted));
+  homeY = wanted === y ? null : y;
 }
 
 // Pencere panel kadardır: büyürken önce pencere, küçülürken önce panel değişir.
@@ -48,7 +64,8 @@ function fit(stageHeight: number) {
   clearTimeout(shrinkTimer);
   const resize = () => {
     windowHeight = height;
-    void getCurrentWindow().setSize(new LogicalSize(WIDTH, height));
+    const win = getCurrentWindow();
+    void win.setSize(new LogicalSize(WIDTH, height)).then(() => keepOnScreen(height));
   };
   if (height > windowHeight) resize();
   else shrinkTimer = window.setTimeout(resize, 450);
@@ -117,8 +134,86 @@ function sample(i: number) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-// Aşama 2'de yapıştırma, kopyalama ve indirme Rust komutlarına bağlanacak.
-const notYet = (what: string) => () => say(`${what} henüz bağlı değil`);
+// Pano her yerde PNG ister; SVG ve diğer biçimler tuvalde PNG'ye çevrilir.
+const pngs = new WeakMap<HTMLImageElement, Promise<Uint8Array>>();
+function pngOf(img: HTMLImageElement) {
+  let png = pngs.get(img);
+  if (!png) {
+    png = (async () => {
+      await img.decode();
+      const raster = img.naturalWidth >= 512;
+      const w = raster ? img.naturalWidth : 1024;
+      const h = raster ? img.naturalHeight : Math.round(w * (img.naturalHeight / img.naturalWidth || 1));
+      const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
+      const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
+      if (!blob) throw new Error("PNG oluşturulamadı");
+      return new Uint8Array(await blob.arrayBuffer());
+    })();
+    pngs.set(img, png);
+  }
+  return png;
+}
+
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, still() ? 0 : ms));
+
+// Kapanış animasyonu oynar, sonra Rust paneli gizler ve odağı geri verir.
+let leaving = false;
+async function leave(hide: () => Promise<unknown>) {
+  if (leaving) return;
+  leaving = true;
+  panel.classList.add("leave");
+  await wait(140);
+  try {
+    await hide();
+  } finally {
+    panel.classList.remove("leave");
+    leaving = false;
+  }
+}
+const dismiss = () => leave(() => invoke("hide_panel"));
+
+const stamp = () => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+};
+
+let busy = false;
+async function act(run: () => Promise<void>, failed: string) {
+  if (busy) return;
+  if (!isTauri()) return say("Yalnız uygulamada çalışır");
+  busy = true;
+  try {
+    await run();
+  } catch (e) {
+    say(`${failed}: ${e}`, 3200);
+  } finally {
+    busy = false;
+  }
+}
+
+// Tıklama: panoya kopyala, gizlen, odağı geri ver, yalnızca Cmd+V / Ctrl+V gönder.
+const pasteShot = (img: HTMLImageElement) =>
+  act(async () => {
+    await invoke("copy_image", await pngOf(img));
+    if (!(await invoke<boolean>("can_paste")))
+      return say("Görsel panoda · otomatik yapıştırma için Erişilebilirlik izni ver", 4200);
+    await leave(() => invoke("paste").catch((e) => (text.placeholder = String(e))));
+  }, "Yapıştırılamadı");
+
+const copyShot = (img: HTMLImageElement) =>
+  act(async () => {
+    await invoke("copy_image", await pngOf(img));
+    say("Panoya kopyalandı");
+  }, "Kopyalanamadı");
+
+const saveShot = (img: HTMLImageElement, i: number) =>
+  act(async () => {
+    const name = await invoke<string>("save_image", await pngOf(img), { headers: { "x-name": `KIPic-${stamp()}-${i + 1}` } });
+    say(`İndirilenler'e kaydedildi · ${name}`, 2600);
+  }, "İndirilemedi");
 
 function card(i: number) {
   const el = document.createElement("div");
@@ -130,9 +225,10 @@ function card(i: number) {
       <button class="copy" aria-label="Kopyala" title="Kopyala">${copyIcon}</button>
       <button class="download" aria-label="İndir" title="İndir">${downloadIcon}</button>
     </div>`;
-  el.querySelector(".paste")!.addEventListener("click", notYet("Yapıştırma"));
-  el.querySelector(".copy")!.addEventListener("click", notYet("Kopyalama"));
-  el.querySelector(".download")!.addEventListener("click", notYet("İndirme"));
+  const img = el.querySelector("img")!;
+  el.querySelector(".paste")!.addEventListener("click", () => pasteShot(img));
+  el.querySelector(".copy")!.addEventListener("click", () => copyShot(img));
+  el.querySelector(".download")!.addEventListener("click", () => saveShot(img, i));
   return el;
 }
 
@@ -175,10 +271,11 @@ window.addEventListener("keydown", (e) => {
     toast.classList.remove("on");
     fit(0);
   } else if (isTauri()) {
-    panel.classList.add("leave");
-    setTimeout(() => void getCurrentWindow().hide().then(() => panel.classList.remove("leave")), 140);
+    void dismiss();
   }
 });
+// Kısayol panel açıkken basılırsa Rust kapanışı buraya bırakır.
+if (isTauri()) void listen("dismiss", dismiss);
 window.addEventListener("focus", () => {
   panel.classList.remove("leave");
   panel.classList.add("enter");

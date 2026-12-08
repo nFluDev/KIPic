@@ -12,9 +12,9 @@
   "app": {
     "macOSPrivateApi": true,
     "windows": [
-      { "label": "main", "title": "KIPic", "width": 520, "height": 52, "decorations": false, "transparent": true, "resizable": false, "alwaysOnTop": true, "visible": false }
+      { "label": "main", "title": "KIPic", "width": 520, "height": 52, "decorations": false, "transparent": true, "resizable": false, "alwaysOnTop": true, "visible": false, "skipTaskbar": true }
     ],
     "security": { "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost" }
   },
-  "bundle": { "active": true, "targets": "all", "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"] }
+  "bundle": { "active": true, "targets": "all", "macOS": { "signingIdentity": "-" }, "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"] }
 }

@@ -77,7 +77,8 @@ textarea::placeholder { color: var(--muted); }
 .shot.pending { animation: wait 0.9s ease-in-out infinite alternate; }
 .shot.ready img { animation: develop 0.7s ease-out backwards; animation-delay: calc(var(--i) * 90ms); }
 
-.toast { position: absolute; left: 50%; bottom: 10px; translate: -50% 8px; opacity: 0; pointer-events: none; white-space: nowrap;
+/* Görsellerin üst kenarında: kısa ekranda panelin altı taşsa da görünür. */
+.toast { position: absolute; left: 50%; top: 62px; translate: -50% -8px; opacity: 0; pointer-events: none; white-space: nowrap;
   padding: 6px 12px; border-radius: 99px; background: rgb(18 20 25 / 0.82); color: #fff; font-size: 12px;
   transition: opacity 0.2s, translate 0.3s var(--spring); }
 .toast.on { opacity: 1; translate: -50% 0; }
