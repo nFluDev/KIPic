@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KIPic</title>
+  </head>
+  <body>
+    <main class="panel" id="panel">
+      <form class="bar" id="form">
+        <span class="grip" data-tauri-drag-region title="Taşı"></span>
+        <textarea id="text" rows="1" aria-label="Görseli anlat" placeholder="Görseli anlat"></textarea>
+        <div class="count" role="radiogroup" aria-label="Görsel sayısı" id="count">
+          <i aria-hidden="true"></i>
+          <button type="button" role="radio" data-value="1">1</button>
+          <button type="button" role="radio" data-value="2">2</button>
+          <button type="button" role="radio" data-value="3">3</button>
+          <button type="button" role="radio" data-value="4">4</button>
+        </div>
+        <button type="button" class="icon" id="theme"></button>
+        <button type="submit" class="icon go" aria-label="Üret" title="Üret">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+        </button>
+      </form>
+      <div class="stage" id="stage"><section class="grid" id="grid" aria-live="polite"></section></div>
+      <p class="toast" id="toast" role="status"></p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

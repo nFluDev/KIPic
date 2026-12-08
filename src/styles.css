@@ -1,0 +1,96 @@
+/* Panel yalnızca içeriği kadardır; renk görsellerden ve tek vurgudan gelir. */
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#ffffff, #1f2127);
+  --tint: light-dark(#eef0f3, #2c2f37);
+  --pill: light-dark(#ffffff, #484d59);
+  --ink: light-dark(#16181d, #eceef2);
+  --muted: light-dark(#5b606b, #a2a8b4);
+  --accent: #ffb224;
+  --accent-ink: #1c1405;
+  --focus: light-dark(#9a5b00, #ffc456);
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --grow: 420ms;
+  font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; overflow: hidden; }
+body { color: var(--ink); font-size: 14px; user-select: none; }
+button, textarea { font: inherit; color: inherit; border: 0; background: none; }
+button { cursor: pointer; transition: transform 0.15s var(--spring), background-color 0.2s, color 0.2s, opacity 0.2s; }
+button:active { transform: scale(0.92); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.panel { position: relative; width: 100vw; max-width: 520px; background: var(--surface); border-radius: 16px; overflow: hidden;
+  transition: background-color 0.3s; }
+.panel.enter { animation: enter 0.28s var(--spring); }
+.panel.leave { animation: leave 0.14s ease-in forwards; }
+
+.bar { display: flex; align-items: flex-end; gap: 6px; padding: 8px; }
+.grip { flex: none; width: 14px; height: 36px; cursor: grab; opacity: 0.45; transition: opacity 0.2s;
+  background: radial-gradient(circle, var(--muted) 1.5px, transparent 2px) center / 7px 7px; background-clip: content-box; padding: 7px 0; }
+.grip:hover { opacity: 1; }
+textarea { flex: 1; min-width: 0; resize: none; outline: 0; font-size: 16px; line-height: 20px; padding: 8px 2px; max-height: 76px; user-select: text; }
+textarea:focus-visible { outline: none; }
+textarea::placeholder { color: var(--muted); }
+.bar.shake { animation: shake 0.35s; }
+
+.count { position: relative; display: grid; grid-template-columns: repeat(4, 26px); height: 36px; padding: 3px; background: var(--tint); border-radius: 11px; }
+.count i { position: absolute; top: 3px; bottom: 3px; left: 3px; width: 26px; border-radius: 8px; background: var(--pill);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); translate: calc(var(--at, 0) * 100%) 0; transition: translate 0.3s var(--spring); }
+.count button { position: relative; color: var(--muted); border-radius: 8px; }
+.count button[aria-checked="true"] { color: var(--ink); }
+
+.icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 11px; color: var(--muted); }
+.icon:hover { background: var(--tint); color: var(--ink); }
+#theme svg { animation: spin 0.4s var(--spring); }
+.go, .go:hover { background: var(--accent); color: var(--accent-ink); }
+.go:hover svg { translate: 0 -2px; }
+.go svg { transition: translate 0.2s var(--spring); }
+.go:disabled { cursor: default; }
+.go:disabled svg { animation: rise 0.7s ease-in-out infinite; }
+
+/* Görseller kenardan kenara; boşluk yok, yalnızca ince ayraç. */
+.stage { height: 0; overflow: hidden; transition: height var(--grow) var(--spring); }
+.grid { display: grid; gap: 2px; height: 100%; grid-template: 1fr 1fr / 1fr 1fr; }
+.grid[data-count="1"] { grid-template: 1fr / 1fr; }
+.grid[data-count="2"] { grid-template: 1fr / 1fr 1fr; }
+.grid[data-count="3"] { grid-template: 1fr / repeat(3, 1fr); }
+
+.shot { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--tint); }
+.paste { display: block; width: 100%; height: 100%; }
+.paste:active { transform: scale(0.98); }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; transition: scale 0.35s var(--spring), filter 0.35s; }
+.shot:hover img { scale: 1.05; filter: brightness(1.06); }
+.tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+.tools button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: #fff;
+  background: rgb(18 20 25 / 0.55); backdrop-filter: blur(8px); opacity: 0; translate: 0 -6px;
+  transition: opacity 0.2s, translate 0.25s var(--spring), background-color 0.2s, color 0.2s, transform 0.15s; }
+.shot:hover .tools button, .tools button:focus-visible { opacity: 1; translate: 0 0; }
+.tools button:hover { background: var(--accent); color: var(--accent-ink); transform: scale(1.1); }
+@media (hover: none) { .tools button { opacity: 1; translate: 0 0; } }
+
+.shot.pending { animation: wait 0.9s ease-in-out infinite alternate; }
+.shot.ready img { animation: develop 0.7s ease-out backwards; animation-delay: calc(var(--i) * 90ms); }
+
+.toast { position: absolute; left: 50%; bottom: 10px; translate: -50% 8px; opacity: 0; pointer-events: none; white-space: nowrap;
+  padding: 6px 12px; border-radius: 99px; background: rgb(18 20 25 / 0.82); color: #fff; font-size: 12px;
+  transition: opacity 0.2s, translate 0.3s var(--spring); }
+.toast.on { opacity: 1; translate: -50% 0; }
+
+@keyframes enter { from { opacity: 0; scale: 0.96; translate: 0 -6px; } }
+@keyframes leave { to { opacity: 0; scale: 0.97; } }
+@keyframes shake { 25% { translate: -6px 0; } 50% { translate: 5px 0; } 75% { translate: -3px 0; } }
+@keyframes spin { from { rotate: -90deg; scale: 0.5; opacity: 0; } }
+@keyframes rise { 0% { translate: 0 8px; opacity: 0; } 50% { opacity: 1; } 100% { translate: 0 -8px; opacity: 0; } }
+@keyframes wait { to { background: color-mix(in srgb, var(--accent) 30%, var(--tint)); } }
+@keyframes develop { from { opacity: 0; filter: blur(14px) saturate(0) brightness(1.4); } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --grow: 0ms; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

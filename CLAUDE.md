@@ -1,0 +1,19 @@
+# KIPic
+
+Kısayolla açılan küçük panel: metin → 1-4 görsel → tıkla, sohbet kutusuna fotoğraf olarak yapıştır (Enter'a basma).
+Kullanıcıyla Türkçe konuş. Kararlar ve aşamalar: docs/PLAN.md. Model dosyaları: docs/MODELLER.md.
+
+## Komutlar
+- `npm run app` geliştirme; `npm run build` arayüz + tip kontrolü
+- `export PATH="$HOME/.cargo/bin:$PATH"` sonra `cd src-tauri && cargo test`
+- Rust rustup ile kurulu; araçları kaynaktan derleyerek kurma (kullanıcı için çok yavaş).
+
+## Tasarım kuralları
+- Olabildiğince minimal. Görsel yokken panel tek satır; görsel gelince animasyonla büyür.
+- Boş kenar, başlık çubuğu, altlık yok; görseller kenardan kenara.
+- Her durum değişimi animasyonlu; `prefers-reduced-motion` korunur.
+- Açık, koyu, otomatik tema üçü de kusursuz olmalı.
+
+## Faz sonu
+Her faz bitince: doğrula, docs/PLAN.md'de işaretle, commit at, sonra kullanıcıya sonraki faz için
+kopyalanabilir devir teslim metnini (kod bloğunda) ve önerilen model + effort değerini ver.
