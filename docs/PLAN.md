@@ -8,7 +8,9 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 - Kısayol: `Cmd+Shift+P` / `Win+Shift+P`, değiştirilebilir. En az bir Ctrl, Shift veya Cmd/Win gerekir; yalnız Shift + yazı tuşu kabul edilmez.
 - Tema: açık, koyu, otomatik.
 - Görsel kartı: sağ üstte kopyala, en sağda indir; karta tıklamak yapıştırır.
-- Kaynaklar öncelik sırasıyla denenir: büyük yerel, küçük yerel, Cloudflare, diğer API (gelişmiş).
+- Kaynaklar öncelik sırasıyla denenir. Faz 3.5 kararı: varsayılan sıra API'ler önce (Gemini, Cloudflare), yerel en son; sıra geliştirici seçeneklerinden sürükle bırakla değişir. Anahtarı olmayan kaynak atlanır, kotası dolan anahtar/kaynak sıradakine bırakır.
+- Hiçbir model indirili gelmez. Anahtar da model de yoksa üretimde uyarı çıkar ve ayarlar açılır.
+- Büyük yerel model isteğe bağlı; bu Mac'te (Intel + RX 580) çalıştırılmayacak.
 - Yerelde istem seçilen dilden İngilizceye çevrilir.
 - Ücret yok: gömülü anahtar yok, herkes kendi anahtarını girer.
 
@@ -20,6 +22,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 | 2 | Cloudflare üretimi ve çevirisi, anahtar sihirbazı (anahtar sistem anahtar zincirinde) | Sonnet 5.5 | high | bitti |
 | 2.5 | Geri bildirim: ayarlar sayfası, logo, odak/kısayol/sürükleme düzeltmeleri, daha iyi model ve istem | Sonnet 5.5 | high | bitti |
 | 3 | Yerel model testi, motor, indirme/silme, çeviri (candle + opus-mt) | Opus 5.5 | high | bitti (Intel'de CPU) |
+| 3.5 | Kaynaklar: Gemini, OpenAI ve diğer API'ler, çoklu anahtar, öncelik sırası, geliştirici seçenekleri | Opus 5.5 | high | |
 | 4 | İlk açılış: dil, donanım taraması, öneri, öncelik (ayarlar ve kısayol kaydedici 2.5'te yapıldı) | Opus 5.5 | medium | |
 | 5 | Paketleme: macOS ve Windows kurulum dosyaları | Sonnet 5.5 | medium | |
 
