@@ -81,7 +81,8 @@ Faz 3.5 kararları:
 - Sil düğmeleri kırmızımsı, üzerine gelince tam kırmızı; "Silinsin mi?" onayı kaldı.
 - Denendi: Rust testleri (hata sınıflandırma, kota anları, sıra normalleştirme, anahtarın arayüze gitmemesi), Windows `cargo check`, tarayıcı önizlemesinde açık/koyu tema, sürükle bırak, uyarı akışı (`?bos` ile boş durum). Gerçek Gemini/OpenAI/HF anahtarıyla denenmedi (anahtar yok). Windows tarafında yeni platforma özgü kod yok; yalnız derlendi, çalıştırılmadı.
 - Denendi (kullanıcı): uygulamada geliştirici seçenekleri ve eski Cloudflare anahtarının taşınması (ilk sürümde taşıma kilitleniyordu, 38e6744'te düzeldi).
-- Henüz denenmedi (kullanıcı): uygulama içinde küçük yerel üretim ve indirme düğmeleri, açık panele başka uygulamadan tıklayınca yapıştırma, açılış yanıp sönmesi. Bilgisayar kullanımı aracı KIPic.app'i göremiyor.
+- Denendi (kullanıcı): uygulama içinde küçük yerel üretim (çalışıyor; kalite beklendiği gibi düşük, Cloudflare daha iyi bulundu), açık panele başka uygulamadan tıklayınca yapıştırma, açılış ve kapanış animasyonu (yanıp sönme yok, "premium" bulundu).
+- Henüz denenmedi: uygulama içinde indirme düğmeleri; gerçek Gemini/OpenAI/HF anahtarıyla üretim. Bilgisayar kullanımı aracı KIPic.app'i göremiyor.
 
 Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Store'a uygun değil), genişlik 520. 1 görsel tam, 2-3 tek sıra, 4 iki sıra. Esc önce görselleri kapatır, sonra gizler.
 
