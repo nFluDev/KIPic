@@ -169,7 +169,8 @@ fn read_store() -> Result<Store, Failure> {
             if !list.iter().any(|k| k.token == old.token) {
                 list.push(Key { id: new_id(), token: old.token, account: Some(old.account) });
             }
-            write_store(&store)?;
+            // Önbellek kilidi burada tutuluyor: yalnız anahtar zincirine yazılır.
+            save_secret(&store)?;
         }
         let _ = entry(OLD_USER)?.delete_credential();
     }
@@ -177,9 +178,14 @@ fn read_store() -> Result<Store, Failure> {
     Ok(store)
 }
 
-fn write_store(store: &Store) -> Result<(), Failure> {
+fn save_secret(store: &Store) -> Result<(), Failure> {
     let secret = serde_json::to_string(store).map_err(|e| fail(Kind::Other, e.to_string()))?;
-    entry(USER)?.set_password(&secret).map_err(keychain_failure)?;
+    entry(USER)?.set_password(&secret).map_err(keychain_failure)
+}
+
+/// Önbellek kilidi tutulurken çağrılmamalı (kilit yeniden alınamaz).
+fn write_store(store: &Store) -> Result<(), Failure> {
+    save_secret(store)?;
     *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some(store.clone());
     Ok(())
 }

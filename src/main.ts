@@ -1008,6 +1008,7 @@ panel.addEventListener("animationend", (e) => {
 });
 
 await document.fonts.ready;
-await refreshSources();
+// Anahtar zinciri yavaş ya da izin bekliyor olabilir: panel onu beklemeden açılır.
+void refreshSources();
 autosize();
 appear();
