@@ -159,6 +159,10 @@ textarea::placeholder { color: var(--muted); }
 .new-key input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--tint); color: inherit; font: inherit; user-select: text; }
 .new-key input[name="account"] { flex: 0 1 170px; }
 .new-key input::placeholder { color: var(--muted); }
+/* Çeviri: başlık, yalnız çeviren sağlayıcılar (DeepL), anahtarsız ücretsiz çeviri. */
+.translate-row { border-top: 1px solid var(--line); padding-block: 10px 0; }
+#translators .prov { border-top: 0; }
+.free { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 36px; margin-bottom: 4px; padding-inline-start: 8px; }
 .foot { display: flex; padding-top: 4px; border-top: 1px solid var(--line); }
 .link, .save { height: 36px; padding: 0 12px; border-radius: 11px; white-space: nowrap; }
 .link { color: var(--muted); }

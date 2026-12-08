@@ -63,7 +63,7 @@ async fn run(key: &Key, model: &str, input: Value) -> Result<Value, Failure> {
 
 /// Kelime kelime çeviri; sınama ve yedek için.
 async fn to_english(key: &Key, text: &str) -> Result<String, Failure> {
-    let input = json!({ "text": text, "source_lang": crate::i18n::prompt(), "target_lang": "en" });
+    let input = json!({ "text": text, "source_lang": crate::language::source(text), "target_lang": "en" });
     let result = run(key, TRANSLATE_MODEL, input).await?;
     prompt_text(result["translated_text"].as_str(), PROMPT_LIMIT).ok_or_else(|| fail(Kind::Other, t!("error.translationMissing")))
 }

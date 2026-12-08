@@ -26,6 +26,8 @@ pub struct Settings {
     pub onboarded: bool,
     /// Sistemle başlat. Doğrusu işletim sisteminde; dosyadaki yalnız yansıma.
     pub login: bool,
+    /// Başka çevirmen yoksa istem anahtarsız MyMemory'ye gönderilebilir.
+    pub free_translate: bool,
 }
 
 /// Varsayılan öncelik: API'ler önce, yerel en son.
@@ -59,6 +61,7 @@ impl Default for Settings {
             lang: String::new(),
             onboarded: false,
             login: false,
+            free_translate: true,
         }
     }
 }

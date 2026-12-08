@@ -21,6 +21,8 @@ type Settings = {
   lang: string;
   onboarded: boolean;
   login: boolean;
+  /** Başka çevirmen yoksa anahtarsız MyMemory. */
+  freeTranslate: boolean;
 };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -43,7 +45,7 @@ const defaults: Settings = {
   theme: "auto", count: 1, shortcut: "Super+Shift+P", resolution: 512,
   keep: 5, enrich: true, closeOnBlur: false, tray: true,
   order: ["gemini", "openai", "cloudflare", "huggingface", "local"],
-  ui: "", lang: "", onboarded: false, login: false,
+  ui: "", lang: "", onboarded: false, login: false, freeTranslate: true,
 };
 const settings: Settings = isTauri()
   ? await invoke<Settings>("get_settings")
@@ -678,17 +680,23 @@ async function generate(prompt: string) {
 
 type Slot = { id: string; name: string; paid: boolean; configured: boolean; ready: boolean };
 type KeyView = { id: string; tail: string; account: string | null; paused: "quota" | "invalid" | null; until: number | null };
-type ProviderView = { id: string; name: string; paid: boolean; keys: KeyView[] };
+type ProviderView = { id: string; name: string; paid: boolean; translator: boolean; keys: KeyView[] };
 
 let sources: { slots: Slot[]; configured: boolean } = { slots: [], configured: true };
 const orderList = $<HTMLOListElement>("order");
 const providersBox = $("providers");
+const translatorsBox = $("translators");
+const freeSwitch = dev.elements.namedItem("freeTranslate") as HTMLInputElement;
+freeSwitch.addEventListener("change", () => {
+  settings.freeTranslate = freeSwitch.checked;
+  void save();
+});
 
 // Tarayıcı önizlemesinde örnek anahtarlar; `?bos` ile hiçbir şey kurulu değilmiş gibi.
 const empty = new URLSearchParams(location.search).has("bos");
-const providerNames: Record<string, string> = { gemini: "Gemini", openai: "OpenAI", cloudflare: "Cloudflare", huggingface: "Hugging Face" };
+const providerNames: Record<string, string> = { gemini: "Gemini", openai: "OpenAI", cloudflare: "Cloudflare", huggingface: "Hugging Face", deepl: "DeepL" };
 const sampleProviders: ProviderView[] = Object.entries(providerNames).map(([id, name]) => ({
-  id, name, paid: id !== "cloudflare",
+  id, name, paid: id !== "cloudflare" && id !== "deepl", translator: id === "deepl",
   keys: empty ? [] : id === "gemini"
     ? [{ id: "a1", tail: "Q7xk", account: null, paused: "quota", until: Date.now() / 1000 + 5 * 3600 },
        { id: "a2", tail: "m2Pa", account: null, paused: null, until: null }]
@@ -827,6 +835,12 @@ orderList.addEventListener("keydown", (e) => {
 
 // ---- Geliştirici seçenekleri: anahtarlar ----
 
+function drawProviders() {
+  providersBox.replaceChildren(...providers.filter((p) => !p.translator).map(providerBlock));
+  translatorsBox.replaceChildren(...providers.filter((p) => p.translator).map(providerBlock));
+  freeSwitch.checked = settings.freeTranslate;
+}
+
 const plusIcon = icon("M12 5v14M5 12h14");
 let providers: ProviderView[] = [];
 let resume = false; // anahtar üretim sırasında istendiyse, eklenince üretim sürer
@@ -879,9 +893,12 @@ function providerBlock(p: ProviderView) {
   const name = el.querySelector(".prov-name")!;
   name.textContent = p.name;
   if (p.paid) name.append(paidMark());
-  const warn = Object.assign(document.createElement("i"), { className: "warn", textContent: "!" });
-  warn.title = t("error.setup");
-  name.append(warn);
+  // Çevirmen görsel kaynağı değil: kurulum uyarısı onda çıkmaz.
+  if (!p.translator) {
+    const warn = Object.assign(document.createElement("i"), { className: "warn", textContent: "!" });
+    warn.title = t("error.setup");
+    name.append(warn);
+  }
   el.querySelector(".add")!.setAttribute("aria-label", t("keys.addFor", { name: p.name }));
   el.querySelector(".key-list")!.append(...p.keys.map((k) => keyRow(p.id, k)));
   const row = el.querySelector<HTMLElement>(".new-key")!;
@@ -905,17 +922,17 @@ function toggleNewKey(row: HTMLElement, open = row.hidden === true) {
 }
 
 function resetNewKeys() {
-  providersBox.querySelectorAll<HTMLElement>(".new-key").forEach((row) => {
+  dev.querySelectorAll<HTMLElement>(".new-key").forEach((row) => {
     row.hidden = true;
     row.querySelectorAll("input").forEach((i) => (i.value = ""));
   });
-  providersBox.querySelectorAll(".add.open").forEach((b) => b.classList.remove("open"));
+  dev.querySelectorAll(".add.open").forEach((b) => b.classList.remove("open"));
 }
 
 function drawProvider(p: ProviderView) {
   const i = providers.findIndex((x) => x.id === p.id);
   if (i >= 0) providers[i] = p;
-  const list = providersBox.querySelector(`[data-provider="${p.id}"] .key-list`);
+  const list = dev.querySelector(`[data-provider="${p.id}"] .key-list`);
   list?.replaceChildren(...p.keys.map((k) => keyRow(p.id, k)));
 }
 
@@ -923,7 +940,7 @@ async function openDev(prompted = false) {
   resume = prompted;
   if (sheet !== dev) openSheet(dev);
   providers = isTauri() ? await invoke<ProviderView[]>("keys_list").catch((e) => (say(failure(e).message, 4200), [])) : sampleProviders;
-  providersBox.replaceChildren(...providers.map(providerBlock));
+  drawProviders();
   await refreshSources();
   fit(stageHeight());
   if (prompted) providersBox.querySelector<HTMLElement>(".add")?.focus();
@@ -967,7 +984,7 @@ async function addKey(provider: string, row: HTMLElement) {
 let removeTimer = 0;
 async function removeKey(provider: string, id: string, button: HTMLButtonElement) {
   if (button.dataset.state !== "confirm") {
-    providersBox.querySelectorAll<HTMLElement>(".remove[data-state=confirm]").forEach((b) => (b.dataset.state = ""));
+    dev.querySelectorAll<HTMLElement>(".remove[data-state=confirm]").forEach((b) => (b.dataset.state = ""));
     button.dataset.state = "confirm";
     clearTimeout(removeTimer);
     removeTimer = window.setTimeout(() => (button.dataset.state = ""), 3000);
@@ -1104,7 +1121,7 @@ function relabel() {
   welcomeLanguage.value = uiLang();
   modelRows.forEach((row) => drawModel(row.dataset.model!));
   grid.querySelectorAll<HTMLElement>(".paste").forEach(titleShot);
-  if (providers.length) providersBox.replaceChildren(...providers.map(providerBlock));
+  if (providers.length) drawProviders();
   drawAdvice();
   void refreshSources();
   fit(stageHeight());

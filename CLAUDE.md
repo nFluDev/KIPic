@@ -8,6 +8,7 @@ Görünen her metin `locales/*.json`'da (arayüz `t()`, Rust `t!`); yeni metin e
 - `npm run app` geliştirme; `npm run build` arayüz + tip kontrolü
 - `npm run app:paket` KIPic.app derleyip açar; Erişilebilirlik ve tepsi denemeleri bununla yapılır.
   "KIPic Yerel" sertifikasıyla imzalanır (`npm run imza:kur`, bir kez), izin derlemeler arasında kalır.
+- `npm run dagit` dağıtım paketi (.dmg, motor içinde, geçici imza); ayrıntı docs/DAGITIM.md
 - `export PATH="$HOME/.cargo/bin:$PATH"` sonra `cd src-tauri && cargo test`
 - Rust rustup ile kurulu; araçları kaynaktan derleyerek kurma (kullanıcı için çok yavaş).
 

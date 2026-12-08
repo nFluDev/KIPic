@@ -5,10 +5,12 @@
 //!
 //! "Yerel" tek çiptir: büyük model kuruluysa o, değilse küçük; büyük hata verirse küçük.
 //!
-//! Çeviri: Gemini ve OpenAI görsel modelleri Türkçeyi kendileri anlar; zenginleştirme
-//! açıksa kendi metin modelleri yazar. Cloudflare kendi dil modeliyle çevirir. Hugging
-//! Face'in kendi çevirisi yok: sıradaki anahtarlı metin modeli, o da yoksa yerel çeviri.
-//! Yerel üretimde istem yerelde (opus-mt) çevrilir, internete çıkılmaz.
+//! Çeviri: istem hangi dilde yazılırsa yazılsın İngilizceye çevrilir; dil bu bilgisayarda
+//! algılanır (language.rs), İngilizceyse çevrilmez. Gemini ve OpenAI görsel modelleri her
+//! dili kendileri anlar; zenginleştirme açıksa kendi metin modelleri yazar. Cloudflare kendi
+//! dil modeliyle çevirir. Hugging Face'in kendi çevirisi yok: sırayla anahtarlı metin
+//! modelleri, DeepL, yerel çeviri (Türkçe), anahtarsız ücretsiz çeviri (MyMemory).
+//! Yerel üretimde önce yerel çeviri ve DeepL, sonra metin modelleri, en son MyMemory.
 
 use std::{
     collections::hash_map::RandomState,
@@ -20,9 +22,9 @@ use tauri::AppHandle;
 
 use crate::engine::{self, Local};
 use crate::keys::{self, Provider};
-use crate::i18n::{self, t};
+use crate::i18n::t;
 use crate::net::{fail, Failure, Kind};
-use crate::{cloudflare, gemini, huggingface, openai, settings, translate_service};
+use crate::{cloudflare, deepl, gemini, huggingface, language, mymemory, openai, settings, translate_service};
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -42,6 +44,7 @@ impl Source {
             Provider::Openai => Source::Openai,
             Provider::Cloudflare => Source::Cloudflare,
             Provider::Huggingface => Source::Huggingface,
+            Provider::Deepl => unreachable!("DeepL görsel üretmez; öncelik listesinde yok"),
         }
     }
 
@@ -58,7 +61,7 @@ impl Source {
 
 /// Öncelik listesindeki çip kimliği sağlayıcıya çevrilir; "local" için `None`.
 fn slot_provider(slot: &str) -> Option<Provider> {
-    Provider::ALL.into_iter().find(|p| serde_json::to_value(p).ok().and_then(|v| v.as_str().map(|s| s == slot)) == Some(true))
+    Provider::IMAGES.into_iter().find(|p| serde_json::to_value(p).ok().and_then(|v| v.as_str().map(|s| s == slot)) == Some(true))
 }
 
 fn locals(app: &AppHandle) -> Vec<Source> {
@@ -84,7 +87,7 @@ async fn order(app: &AppHandle) -> Vec<Source> {
 /// Hiç kaynak kullanılamıyorsa: anahtar ya da model hiç yoksa kurulum, varsa kota.
 async fn nothing_usable(app: &AppHandle) -> Failure {
     let mut keyed = false;
-    for p in Provider::ALL {
+    for p in Provider::IMAGES {
         keyed |= keys::has_any(p).await;
     }
     if keyed || !locals(app).is_empty() {
@@ -104,34 +107,71 @@ async fn rewrite(provider: Provider, line: &str, enrich: bool) -> Result<String,
                 Provider::Openai => openai::translate(key, line, enrich).await,
                 Provider::Cloudflare => cloudflare::translate(key, line, enrich).await,
                 Provider::Huggingface => Err(fail(Kind::Other, t!("error.hf.noTranslate"))),
+                Provider::Deepl => deepl::translate(key, line).await,
             }
         }
     })
     .await
 }
 
-/// Kendi çevirisi olmayan kaynak için en iyi çevirmen: yerel öncelikliyse önce opus-mt,
-/// sonra öncelik sırasındaki anahtarlı metin modelleri; hiçbiri yoksa istem olduğu gibi.
+/// Çevirmen dener; olmazsa logu yazar.
+fn attempt(name: &str, result: Result<String, Failure>) -> Option<String> {
+    match result {
+        Ok(english) => Some(english),
+        Err(e) => {
+            eprintln!("{}", t!("log.translateFailed", provider = name, error = e.message));
+            None
+        }
+    }
+}
+
+async fn by_deepl(line: &str) -> Option<String> {
+    if keys::usable(Provider::Deepl).await.is_empty() {
+        return None;
+    }
+    attempt("DeepL", rewrite(Provider::Deepl, line, false).await)
+}
+
+/// Kendi çevirisi olmayan kaynak için en iyi çevirmen. Yerel öncelikliyse önce yerel
+/// çeviri (yalnız Türkçe) ve DeepL; sonra öncelik sırasındaki anahtarlı metin modelleri
+/// (zenginleştirebilen); sonra DeepL ve yerel çeviri; en son anahtarsız MyMemory.
+/// Hiçbiri olmazsa istem olduğu gibi gider.
 async fn any_translation(app: &AppHandle, line: &str, enrich: bool, local_first: bool) -> String {
+    let from = language::source(line);
     // opus-mt yalnız Türkçeden çevirir.
-    let local = translate_service::available(app) && i18n::prompt() == "tr";
-    if local_first && local {
-        if let Ok(english) = translate_service::translate(app, line).await {
+    let local = translate_service::available(app) && from == "tr";
+    if local_first {
+        if local {
+            if let Some(english) = attempt("opus-mt", translate_service::translate(app, line).await) {
+                return english;
+            }
+        }
+        if let Some(english) = by_deepl(line).await {
             return english;
         }
     }
-    for slot in settings::load(app).order {
-        let Some(p) = slot_provider(&slot).filter(|&p| p != Provider::Huggingface) else { continue };
+    let settings = settings::load(app);
+    for slot in &settings.order {
+        let Some(p) = slot_provider(slot).filter(|&p| p != Provider::Huggingface) else { continue };
         if keys::usable(p).await.is_empty() {
             continue;
         }
-        match rewrite(p, line, enrich && !local_first).await {
-            Ok(english) => return english,
-            Err(e) => eprintln!("{}", t!("log.translateFailed", provider = p.name(), error = e.message)),
+        if let Some(english) = attempt(p.name(), rewrite(p, line, enrich && !local_first).await) {
+            return english;
         }
     }
-    if !local_first && local {
-        if let Ok(english) = translate_service::translate(app, line).await {
+    if !local_first {
+        if let Some(english) = by_deepl(line).await {
+            return english;
+        }
+        if local {
+            if let Some(english) = attempt("opus-mt", translate_service::translate(app, line).await) {
+                return english;
+            }
+        }
+    }
+    if settings.free_translate {
+        if let Some(english) = attempt("MyMemory", mymemory::translate(line, from).await) {
             return english;
         }
     }
@@ -150,8 +190,8 @@ pub async fn translate(app: AppHandle, prompt: String, enrich: bool) -> Result<T
     let Some(&source) = order(&app).await.first() else {
         return Err(nothing_usable(&app).await);
     };
-    // İngilizce yazan kullanıcının istemi çevrilmez; yalnız zenginleştirme açıksa yazılır.
-    if i18n::prompt() == "en" {
+    // İngilizce istem çevrilmez; yalnız zenginleştirme açıksa yazılır.
+    if language::is_english(&line) {
         let english = match source {
             _ if !enrich => line,
             Source::Large | Source::Small => line,
@@ -164,7 +204,7 @@ pub async fn translate(app: AppHandle, prompt: String, enrich: bool) -> Result<T
         return Ok(Translation { english, source });
     }
     let english = match source {
-        // Görsel modeli Türkçeyi anlar; yalnız zenginleştirme için dil modeline gidilir.
+        // Görsel modeli her dili anlar; yalnız zenginleştirme için dil modeline gidilir.
         Source::Gemini | Source::Openai if !enrich => line,
         Source::Gemini | Source::Openai => {
             let provider = source.provider().expect("API");
@@ -201,6 +241,7 @@ async fn generate_one(app: &AppHandle, source: Source, prompt: &str, size: u32, 
                 Provider::Openai => openai::generate(key, prompt, size).await,
                 Provider::Cloudflare => cloudflare::generate(key, prompt, size, seed).await,
                 Provider::Huggingface => huggingface::generate(key, prompt, size, seed).await,
+                Provider::Deepl => Err(fail(Kind::Other, t!("error.noSource"))),
             }
         }
     })

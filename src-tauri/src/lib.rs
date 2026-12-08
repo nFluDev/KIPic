@@ -1,12 +1,15 @@
 mod i18n;
 mod cloudflare;
+mod deepl;
 mod engine;
 mod gemini;
 mod hardware;
 mod huggingface;
 mod keys;
+mod language;
 mod local_translate;
 mod models;
+mod mymemory;
 mod net;
 mod openai;
 mod paste;
@@ -44,8 +47,59 @@ fn set_login(app: &AppHandle, on: bool) -> Result<(), String> {
     if launch.is_enabled().unwrap_or(!on) == on {
         return Ok(());
     }
+    // Disk görüntüsünden ya da karantinadaki geçici kopyadan açılmışsa yol kalıcı değil.
+    #[cfg(target_os = "macos")]
+    if on && login::temporary() {
+        return Err(t!("error.login.move"));
+    }
     let done = if on { launch.enable() } else { launch.disable() };
     done.map_err(|e| t!("error.login", error = e))
+}
+
+/// macOS: sistemle başlatma ~/Library/LaunchAgents/KIPic.plist (LaunchAgent) ile yapılır ve uygulamanın
+/// o anki yolunu yazar. Uygulama taşınınca ya da güncellenince kayıt eski yolu gösterebilir;
+/// Uygulamalar klasöründen açılışta yol düzeltilir. Geliştirme derlemesi kayda dokunmaz.
+#[cfg(target_os = "macos")]
+mod login {
+    use std::path::PathBuf;
+
+    use tauri::AppHandle;
+    use tauri_plugin_autostart::ManagerExt;
+
+    fn bundle() -> Option<PathBuf> {
+        let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
+        exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(PathBuf::from)
+    }
+
+    pub fn temporary() -> bool {
+        bundle().is_some_and(|b| {
+            let b = b.to_string_lossy();
+            b.starts_with("/Volumes/") || b.contains("/AppTranslocation/")
+        })
+    }
+
+    fn installed(bundle: &std::path::Path) -> bool {
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        bundle.starts_with("/Applications") || bundle.starts_with(home.join("Applications"))
+    }
+
+    pub fn refresh(app: &AppHandle) {
+        let Some(bundle) = bundle().filter(|b| installed(b)) else { return };
+        let launch = app.autolaunch();
+        if !launch.is_enabled().unwrap_or(false) {
+            return;
+        }
+        let plist = std::env::var_os("HOME")
+            .map(|h| PathBuf::from(h).join(format!("Library/LaunchAgents/{}.plist", app.package_info().name)))
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .unwrap_or_default();
+        if !plist.contains(&*bundle.to_string_lossy()) {
+            let _ = launch.disable();
+            if let Err(e) = launch.enable() {
+                eprintln!("{}", crate::i18n::t!("error.login", error = e));
+            }
+        }
+    }
 }
 
 #[tauri::command]
@@ -282,6 +336,8 @@ pub fn run() {
             let saved = settings::load(app.handle());
             i18n::apply(&saved);
             keys::init(app.handle());
+            #[cfg(target_os = "macos")]
+            login::refresh(app.handle());
             tray(app)?;
             show_tray(app.handle(), saved.tray);
             let shortcut = saved.shortcut.clone();

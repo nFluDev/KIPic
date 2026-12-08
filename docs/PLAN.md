@@ -11,7 +11,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 - Kaynaklar öncelik sırasıyla denenir: varsayılan Gemini > OpenAI > Cloudflare > Hugging Face > yerel; sıra geliştirici seçeneklerinden sürükle bırakla değişir. Anahtarı olmayan kaynak atlanır, kotası dolan anahtar/kaynak sıradakine bırakır, kota yenilenince öncelikli kaynağa dönülür.
 - Hiçbir model indirili gelmez. Anahtar da model de yoksa üretimde uyarı çıkar ve ayarlar açılır.
 - Büyük yerel model isteğe bağlı; bu Mac'te (Intel + RX 580) çalıştırılmayacak.
-- Yerelde istem İngilizceye çevrilir (yerel çeviri şimdilik yalnız Türkçeden).
+- İstem hangi dilde yazılırsa yazılsın İngilizceye çevrilir; dil bu bilgisayarda algılanır. Yerel çeviri (opus-mt) yalnız Türkçeden; diğer diller için DeepL, anahtarlı metin modelleri ya da anahtarsız MyMemory.
 - Arayüz 8 dilde (en, tr, de, es, ru, ja, zh, ar); ilk açılışta sistem dili, desteklenmiyorsa İngilizce.
 - Ücret yok: gömülü anahtar yok, herkes kendi anahtarını girer.
 
@@ -26,7 +26,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 | 3.5 | Kaynaklar: Gemini, OpenAI, Hugging Face, çoklu anahtar, öncelik sırası, geliştirici seçenekleri | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda) |
 | 4 | İlk açılış: dil, donanım taraması, öneri, öncelik; sistemle başlat (ayarlar ve kısayol kaydedici 2.5'te yapıldı) | Opus 5.5 | medium | bitti (uygulama içi deneme kullanıcıda) |
 | 4.5 | Diller: arayüz, hatalar, tepsi menüsü ve loglar 8 dilde; ortak çeviri dosyaları | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda) |
-| 5 | Paketleme: macOS ve Windows kurulum dosyaları | Sonnet 5.5 | medium | |
+| 5 | Paketleme: macOS ve Windows kurulum dosyaları; her dilden çeviri (DeepL, MyMemory) | Opus 5.5 | medium | bitti (kurulu uygulama denemesi kullanıcıda; Windows denenmedi) |
 
 Faz 1 kararları:
 - Görsel arayüzde PNG'ye çevrilir (SVG dahil), Rust'a ham bayt olarak gider. macOS'ta panoya PNG + TIFF yazılır; Windows'ta arboard (CF_DIB).
@@ -109,15 +109,33 @@ Faz 4.5 kararları (diller):
 - Denendi: Rust testleri (dosya tutarlılığı, sistem dili eşleşmesi, geri düşme), Windows `cargo check`, tarayıcı önizlemesinde 8 dilde ayarlar/geliştirici/ilk kurulum sayfaları (taşma ölçüldü, yok), Arapça yön, koyu tema, ayarlardan canlı dil değişimi (`?lang=xx` ile dil denenir).
 - Henüz denenmedi: uygulamada dil değişimi, tepsi menüsünün yeniden yazılması, sistem dilinin gerçekten okunması. Diğer diller için yerel çeviri paketi (opus-mt de/es/ru/ja/zh/ar-en) eklenmedi.
 
+Faz 5 kararları (paketleme, çeviri):
+- macOS: `npm run dagit` (scripts/dagit.sh) sürüm derlemesi, `.app` + `.dmg`, en düşük macOS 12. Motor `sd-server` paketin içinde (`Contents/MacOS/`, Tauri externalBin); yalnız dağıtım derlemesinde (`src-tauri/dagitim-macos.json`), böylece `cargo test` motorsuz çalışır. Motor yolu önce paketin içi, sonra uygulama verisi.
+- Intel motoru `scripts/motor-derle.sh`: `SD_OPENSSL=OFF` (motor yalnız 127.0.0.1'de dinler), x86_64, macOS 12+; sistem dışı kütüphaneye bağlanırsa betik durur. Apple Silicon için `scripts/motor-indir.sh` resmi zip'i indirip sha256 sınar (denenmedi; zip macOS 26 makinesinde derlenmiş, eski macOS'ta çalışmayabilir).
+- İmza: varsayılan geçici imza; `APPLE_SIGNING_IDENTITY` (+ `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`) verilirse Developer ID ve noterlik. "KIPic Yerel" dağıtımda kullanılmaz. Geçici imzada Gatekeeper "Yine de Aç" ister, Erişilebilirlik izni her sürümde yeniden verilir (docs/DAGITIM.md).
+- DMG penceresi `CI=true` ile AppleScript'siz yapılır (Finder otomasyon izni sorulmasın); Uygulamalar kısayolu yine var.
+- Sistemle başlat LaunchAgent'ta kaldı: Tauri eklentisi SMAppService sunmuyor ve SMAppService açılış bayrağı geçiremiyor (panelin gizli kalması `--autostart`'a bağlı). DMG'den ya da App Translocation kopyasından açılmışken açılmaz ("Önce Uygulamalar klasörüne taşı"); Uygulamalar'dan açılışta plist başka yolu gösteriyorsa düzeltilir, geliştirme derlemesi dokunmaz.
+- Windows: `tauri.windows.conf.json` NSIS, kullanıcı başına kurulum, 8 dilde kurulum ekranı, WebView2 indirici. `.github/workflows/windows.yml` elle başlatılır. Motor ilk modelle iner. Kaldırma `HKCU\…\Run\KIPic` kaydını silmez. Yalnız `cargo check` (llvm-rc taklidiyle) geçti.
+- Denendi (paket): `npm run dagit` → KIPic_0.1.0_x64.dmg (24 MB; .app 68 MB, motor 60 MB'ın çoğu), geçici imza `codesign --verify --deep --strict` geçti, DMG içinde KIPic.app + Uygulamalar kısayolu, `LSMinimumSystemVersion` 12.0. Paketin içindeki motorla uçtan uca üretim (Rust testi, `KIPIC_ENGINE`): görsel geldi; hız eski motorla aynı (yük altında ~19 sn, boşta ~10 sn). Windows `cargo check` geçti.
+- Henüz denenmedi (kullanıcı): DMG'den Uygulamalar'a kurup açma, Gatekeeper "Yine de Aç", Erişilebilirlik izni, kurulu uygulamada sistemle başlatma (oturum kapatıp açınca panel görünmemeli), DMG'den açıkken sistemle başlatmanın reddi. Windows kurulum dosyası hiç üretilmedi.
+- Çeviri (kullanıcı isteği): istemin dili whatlang ile yerelde algılanır. whatlang'in "güvenilir" eşiği kısa istemlerde geçilmediği için güven ≥ 0,5 kabul; altında sırayla yazı sistemi (Kiril → ru, Arap → ar, kana → ja, Han → zh; ipucu dili aynı yazıdaysa o), dile özgü harfler (ğ ı ş → tr, ñ → es, ß → de, ã õ → pt, ə → az), yaygın Latin dilleriyle ikinci algı, en son istem dili ayarı. "İstem dili" ayarı artık yalnız bu ipucu.
+- İngilizce algılanan istem çevrilmez (önceden istem dili İngilizceyse atlanıyordu). Cloudflare m2m100 yedeği algılanan dili kaynak alır; opus-mt yalnız Türkçe algılanınca.
+- Çevirmen sırası (kendi çevirisi olmayan kaynak, ör. Hugging Face): anahtarlı metin modelleri (zenginleştirebilir) › DeepL › yerel opus-mt › MyMemory › olduğu gibi. Yerel üretimde: opus-mt › DeepL › metin modelleri › MyMemory. Gemini/OpenAI zenginleştirme kapalıyken istemi olduğu gibi alır (her dili anlıyor).
+- DeepL yalnız çeviren sağlayıcı (`Provider::Deepl`, öncelik çiplerinde yok): anahtar `:fx` ile bitiyorsa api-free.deepl.com, `/v2/usage` ile sınanır, 456 aylık sınır → 24 sa bekleme. Geliştirici seçeneklerinde "Çeviri" başlığı altında, kurulum uyarısı çıkarmaz.
+- MyMemory anahtarsız, günlük ~5.000 karakter, istem başına 500 bayt; günlük sınır dolunca 00:00 UTC'ye kadar denenmez. Ayar `freeTranslate` (varsayılan açık), geliştirici seçeneklerinde anahtarla kapanır; ipucu istemin MyMemory'ye gittiğini söyler. Canlı denendi ("Gülen bir hamam böceği kahve içiyor" → "A smiling cockroach is drinking coffee."); durum alanı bazen metin ("403") geliyor, ona göre okunuyor.
+- Denendi: Rust testleri (dil algısı örnekleri, MyMemory cevapları, DeepL adresleri), MyMemory canlı, Windows `cargo check`, tarayıcı önizlemesinde geliştirici seçeneklerinin çeviri bölümü (açık/koyu, Arapça, `?bos`). Gerçek DeepL anahtarıyla denenmedi.
+
 Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Store'a uygun değil), genişlik 520. 1 görsel tam, 2-3 tek sıra, 4 iki sıra. Esc önce görselleri kapatır, sonra gizler.
 
 ## Riskler
-- stable-diffusion.cpp'nin Intel Mac için hazır sürümü yok. Faz 5'te KIPic derlenmiş motoru paketle getirmeli; şu anki derleme Homebrew openssl'e bağlanıyor (dağıtımda SSL kapalı derlenmeli).
+- stable-diffusion.cpp'nin Intel Mac için hazır sürümü yok; Faz 5'ten beri motor SSL kapalı derlenip pakete giriyor. Apple Silicon paketi bu makinede yapılamadı.
 - Güncel motor AMD + Metal'de çöküyor; Intel Mac'te yerel üretim yalnız CPU'da (~10 sn/görsel). GPU için seçenekler: MoltenVK üzerinden Vulkan derlemesi ya da eski bir motor sürümü (ikisi de denenmedi).
 - opus-mt deyimleri düz çevirir ("kel alaka").
 - Cmd+Shift+P, VS Code ve Firefox kısayollarıyla çakışır.
 - Windows tarafı bu makinede denenemez.
-- macOS sistemle başlatmayı açınca "Arka plan öğesi eklendi" bildirimi gösterir; LaunchAgent eski yöntem, Faz 5'te SMAppService'e geçmek gerekebilir.
+- macOS sistemle başlatmayı açınca "Arka plan öğesi eklendi" bildirimi gösterir; LaunchAgent eski yöntem (SMAppService'e geçilmedi, Faz 5 kararları).
+- Dağıtım geçici imzalı: Gatekeeper uyarısı ve her sürümde Erişilebilirlik izni. Apple geliştirici hesabı olmadan çözülmez.
+- Kısa istemde dil algısı tahmindir; yanlışsa çeviri yine metin modeli/DeepL'de kendiliğinden düzelir, yalnız m2m100/MyMemory/opus-mt yolunda bozulabilir.
 - Gemini/OpenAI model adları ve hata gövdeleri belgelerden yazıldı, gerçek anahtarla sınanmadı; ad tanınmazsa sıradaki modele geçilir. Gemini günlük yenilenmesi yaz saatinde 1 sa geç hesaplanır (08:00 UTC sabit).
 - Erişilebilirlik izni: imzasız paket listede görünse de izin almıyor. Sertifika yoksa geçici imza kullanılır ve izin her derlemede yeniden verilir (gerekirse `tccutil reset Accessibility com.kipic.desktop`). `npm run app` terminalden açıldığında izni terminal uygulaması taşır. Dağıtım (Faz 5) için bu yerel sertifika yetmez.
 - Faz 3'ün büyük yerel modeli (FLUX.2 klein 4B) şu an Cloudflare'de kullanılan modelle aynı; yerelde daha güzel sonuç beklenmemeli.

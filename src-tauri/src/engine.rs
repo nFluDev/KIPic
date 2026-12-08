@@ -97,11 +97,12 @@ pub fn engine_dir(app: &AppHandle) -> Result<PathBuf, String> {
 
 const SERVER_NAME: &str = if cfg!(windows) { "sd-server.exe" } else { "sd-server" };
 
-/// Önce indirilen/derlenen motor, sonra uygulamayla gelen (Faz 5).
+/// Önce uygulamayla gelen motor (macOS paketinde `Contents/MacOS/sd-server`, uygulamanın
+/// sürümüyle eş), sonra indirilen ya da elde derlenen (Windows, geliştirme).
 pub fn server_path(app: &AppHandle) -> Option<PathBuf> {
+    let bundled = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(SERVER_NAME)));
     let own = engine_dir(app).ok().map(|d| d.join(SERVER_NAME));
-    let bundled = app.path().resource_dir().ok().map(|d| d.join("engine").join(SERVER_NAME));
-    [own, bundled].into_iter().flatten().find(|p| p.is_file())
+    [bundled, own].into_iter().flatten().find(|p| p.is_file())
 }
 
 /// Hangi yerel kaynak hazır: büyük önce.
@@ -314,7 +315,9 @@ mod tests {
     async fn engine_end_to_end() {
         let data = PathBuf::from(std::env::var("HOME").unwrap()).join("Library/Application Support/com.kipic.desktop");
         let make = || {
-            Ok(Paths { binary: data.join("engine").join(SERVER_NAME), models: data.join("models"), work: data.join("engine") })
+            // KIPIC_ENGINE ile başka bir motor denenir (ör. src-tauri/binaries/sd-server-x86_64-apple-darwin).
+            let binary = std::env::var_os("KIPIC_ENGINE").map(PathBuf::from).unwrap_or_else(|| data.join("engine").join(SERVER_NAME));
+            Ok(Paths { binary, models: data.join("models"), work: data.join("engine") })
         };
         for (i, prompt) in ["Laughing cockroach", "A tiny whale floating in a teacup"].iter().enumerate() {
             let started = Instant::now();

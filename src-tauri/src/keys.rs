@@ -19,7 +19,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::i18n::t;
 use crate::net::{blocking, fail, now, Failure, Kind};
-use crate::{cloudflare, gemini, huggingface, openai};
+use crate::{cloudflare, deepl, gemini, huggingface, openai};
 
 const SERVICE: &str = "com.kipic.desktop";
 const USER: &str = "keys";
@@ -35,10 +35,14 @@ pub enum Provider {
     Openai,
     Cloudflare,
     Huggingface,
+    /// Yalnız çeviri.
+    Deepl,
 }
 
 impl Provider {
-    pub const ALL: [Provider; 4] = [Provider::Gemini, Provider::Openai, Provider::Cloudflare, Provider::Huggingface];
+    pub const ALL: [Provider; 5] = [Provider::Gemini, Provider::Openai, Provider::Cloudflare, Provider::Huggingface, Provider::Deepl];
+    /// Görsel üreten sağlayıcılar (öncelik çipleri).
+    pub const IMAGES: [Provider; 4] = [Provider::Gemini, Provider::Openai, Provider::Cloudflare, Provider::Huggingface];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -46,12 +50,18 @@ impl Provider {
             Provider::Openai => "OpenAI",
             Provider::Cloudflare => "Cloudflare",
             Provider::Huggingface => "Hugging Face",
+            Provider::Deepl => "DeepL",
         }
     }
 
-    /// Görsel üretimi ücretli mi (Cloudflare'in günlük ücretsiz payı var).
+    /// Ücretli mi (Cloudflare'in günlük, DeepL'in aylık ücretsiz payı var).
     pub fn paid(self) -> bool {
-        self != Provider::Cloudflare
+        !matches!(self, Provider::Cloudflare | Provider::Deepl)
+    }
+
+    /// Görsel üretmez, yalnız çevirir.
+    pub fn translator(self) -> bool {
+        self == Provider::Deepl
     }
 
     fn page(self) -> &'static str {
@@ -60,6 +70,7 @@ impl Provider {
             Provider::Openai => "https://platform.openai.com/api-keys",
             Provider::Cloudflare => "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
             Provider::Huggingface => "https://huggingface.co/settings/tokens",
+            Provider::Deepl => "https://www.deepl.com/your-account/keys",
         }
     }
 }
@@ -261,6 +272,8 @@ pub struct ProviderView {
     id: Provider,
     name: &'static str,
     paid: bool,
+    /// Yalnız çeviri; arayüz ayrı başlık altında gösterir.
+    translator: bool,
     keys: Vec<KeyView>,
 }
 
@@ -269,6 +282,7 @@ fn view(provider: Provider, keys: &[Key]) -> ProviderView {
         id: provider,
         name: provider.name(),
         paid: provider.paid(),
+        translator: provider.translator(),
         keys: keys
             .iter()
             .map(|k| {
@@ -317,6 +331,7 @@ pub async fn key_add(provider: Provider, token: String, account: Option<String>)
         Provider::Openai => openai::check(&key).await,
         Provider::Cloudflare => cloudflare::check(&key).await,
         Provider::Huggingface => huggingface::check(&key).await,
+        Provider::Deepl => deepl::check(&key).await,
     };
     match check {
         // Kota hatası kimlik doğrulandıktan sonra gelir; anahtar geçerlidir.
