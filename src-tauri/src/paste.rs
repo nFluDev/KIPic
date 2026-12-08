@@ -97,8 +97,15 @@ mod imp {
         rx.recv().map_err(|e| e.to_string())
     }
 
+    /// Panel zaten öndeyse menü çubuğunun sahibi, kullanıcının geldiği
+    /// uygulamadır (KIPic menü çubuğunu hiç almaz).
     pub fn remember_front_app() {
-        let pid = front_pid();
+        let mut pid = front_pid();
+        if pid == our_pid() {
+            pid = NSWorkspace::sharedWorkspace()
+                .menuBarOwningApplication()
+                .map_or(-1, |a| a.processIdentifier());
+        }
         if pid > 0 && pid != our_pid() {
             PREVIOUS.store(pid, Ordering::Relaxed);
         }

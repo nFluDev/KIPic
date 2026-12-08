@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "app": "PATH=\"$HOME/.cargo/bin:$PATH\" tauri dev",
-    "app:paket": "PATH=\"$HOME/.cargo/bin:$PATH\" tauri build --debug --bundles app && open src-tauri/target/debug/bundle/macos/KIPic.app"
+    "app:paket": "sh scripts/paket.sh",
+    "imza:kur": "sh scripts/imza-kur.sh"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",

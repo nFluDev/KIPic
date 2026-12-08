@@ -32,7 +32,31 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         let _ = shortcuts.unregister(old.as_str());
     }
+    show_tray(&app, settings.tray);
     settings::store(&app, &settings)
+}
+
+fn show_tray(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_visible(visible);
+    }
+}
+
+/// Yeni kısayol kaydedilirken eskisi tetiklenmesin.
+#[tauri::command]
+fn pause_shortcut(app: AppHandle, paused: bool) {
+    let shortcut = settings::load(&app).shortcut;
+    let shortcuts = app.global_shortcut();
+    let _ = if paused {
+        shortcuts.unregister(shortcut.as_str())
+    } else {
+        shortcuts.register(shortcut.as_str())
+    };
+}
+
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
 }
 
 /// Görseller arayüzden ham PNG baytları olarak gelir.
@@ -96,17 +120,26 @@ fn save_image(app: AppHandle, request: Request<'_>) -> Result<String, String> {
         .unwrap_or_default())
 }
 
+/// Odak paneldeyse önceki uygulamaya geri verilir; kullanıcı zaten başka bir
+/// yerdeyse yalnız panel gizlenir, odağa dokunulmaz.
 #[tauri::command]
 fn hide_panel(app: AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.hide();
+    let Some(window) = app.get_webview_window("main") else { return };
+    let focused = window.is_focused().unwrap_or(false);
+    let _ = window.hide();
+    if focused {
+        paste::restore_focus(&app);
     }
-    paste::restore_focus(&app);
 }
 
-/// Panel aşağı doğru büyüdüğü için ekranın üst kısmında açılır.
+/// Her açılışta imlecin bulunduğu ekranın üst kısmında açılır (panel aşağı doğru büyür).
 fn place(window: &WebviewWindow) {
-    let (Ok(Some(monitor)), Ok(size)) = (window.current_monitor(), window.outer_size()) else {
+    let under_cursor = window
+        .cursor_position()
+        .ok()
+        .and_then(|p| window.monitor_from_point(p.x, p.y).ok().flatten());
+    let monitor = under_cursor.or_else(|| window.current_monitor().ok().flatten());
+    let (Some(monitor), Ok(size)) = (monitor, window.outer_size()) else {
         return;
     };
     let area = monitor.size();
@@ -117,17 +150,26 @@ fn place(window: &WebviewWindow) {
     ));
 }
 
+/// Kapalıysa yerine konup açılır ve arayüze haber verilir (açılış animasyonu
+/// yalnız o zaman oynar); açıksa yalnız odaklanır.
 fn show(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
     paste::remember_front_app();
+    let hidden = !window.is_visible().unwrap_or(false);
+    if hidden {
+        place(&window);
+    }
     let _ = window.show();
     let _ = window.set_focus();
+    if hidden {
+        let _ = window.emit("shown", ());
+    }
 }
 
-/// Açıksa arayüz kapanış animasyonunu oynatıp `hide_panel` çağırır.
+/// Açıksa (odakta olmasa da) arayüz kapanış animasyonunu oynatıp `hide_panel` çağırır.
 fn toggle(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
-    if window.is_visible().unwrap_or(false) && window.is_focused().unwrap_or(false) {
+    if window.is_visible().unwrap_or(false) {
         let _ = window.emit("dismiss", ());
     } else {
         show(app);
@@ -136,9 +178,9 @@ fn toggle(app: &AppHandle) {
 
 fn tray(app: &tauri::App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "KIPic'i aç", true, None::<&str>)?;
-    let keys = MenuItem::with_id(app, "keys", "Cloudflare anahtarı…", true, None::<&str>)?;
+    let prefs = MenuItem::with_id(app, "settings", "Ayarlar…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &keys, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &prefs, &PredefinedMenuItem::separator(app)?, &quit])?;
     let builder = TrayIconBuilder::with_id("main");
     // macOS: menü çubuğuna uyan tek renkli şablon; Windows: renkli uygulama simgesi.
     #[cfg(target_os = "macos")]
@@ -152,9 +194,9 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
-            "keys" => {
+            "settings" => {
                 show(app);
-                let _ = app.emit("keys", ());
+                let _ = app.emit("settings", ());
             }
             "quit" => app.exit(0),
             _ => {}
@@ -186,22 +228,24 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             tray(app)?;
-            let shortcut = settings::load(app.handle()).shortcut;
+            let saved = settings::load(app.handle());
+            show_tray(app.handle(), saved.tray);
+            let shortcut = saved.shortcut;
             if let Err(e) = app.global_shortcut().register(shortcut.as_str()) {
                 eprintln!("Kısayol kaydedilemedi ({shortcut}): {e}");
-            }
-            if let Some(window) = app.get_webview_window("main") {
-                place(&window);
             }
             show(app.handle());
             Ok(())
         })
-        // Kapatmak gizler; uygulama kısayol için açık kalır (çıkış: tepsi menüsü).
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        // Kapatmak gizler; uygulama kısayol için açık kalır (çıkış: tepsi menüsü, ayarlar).
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                let _ = window.hide();
+                let _ = window.emit("dismiss", ());
             }
+            // Açık kalan panele sonradan tıklanırsa yapıştırma hedefi güncellensin.
+            WindowEvent::Focused(true) => paste::remember_front_app(),
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
@@ -211,6 +255,8 @@ pub fn run() {
             paste,
             save_image,
             hide_panel,
+            pause_shortcut,
+            quit,
             cloudflare::translate,
             cloudflare::generate,
             cloudflare::key_account,

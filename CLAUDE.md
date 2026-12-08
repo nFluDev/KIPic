@@ -5,8 +5,8 @@ Kullanıcıyla Türkçe konuş. Kararlar ve aşamalar: docs/PLAN.md. Model dosya
 
 ## Komutlar
 - `npm run app` geliştirme; `npm run build` arayüz + tip kontrolü
-- `npm run app:paket` geçici imzalı KIPic.app derleyip açar; Erişilebilirlik ve tepsi denemeleri bununla yapılır
-  (her derlemeden sonra Erişilebilirlik izni yeniden verilmeli).
+- `npm run app:paket` KIPic.app derleyip açar; Erişilebilirlik ve tepsi denemeleri bununla yapılır.
+  "KIPic Yerel" sertifikasıyla imzalanır (`npm run imza:kur`, bir kez), izin derlemeler arasında kalır.
 - `export PATH="$HOME/.cargo/bin:$PATH"` sonra `cd src-tauri && cargo test`
 - Rust rustup ile kurulu; araçları kaynaktan derleyerek kurma (kullanıcı için çok yavaş).
 

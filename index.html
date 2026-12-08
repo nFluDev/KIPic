@@ -6,9 +6,9 @@
     <title>KIPic</title>
   </head>
   <body>
-    <main class="panel" id="panel">
+    <main class="panel away" id="panel">
       <form class="bar" id="form">
-        <span class="grip" data-tauri-drag-region title="Taşı"></span>
+        <img class="logo" src="/src/logo.svg" alt="KIPic" draggable="false">
         <textarea id="text" rows="1" aria-label="Görseli anlat" placeholder="Görseli anlat"></textarea>
         <div class="count" role="radiogroup" aria-label="Görsel sayısı" id="count">
           <i aria-hidden="true"></i>
@@ -17,14 +17,31 @@
           <button type="button" role="radio" data-value="3">3</button>
           <button type="button" role="radio" data-value="4">4</button>
         </div>
-        <button type="button" class="icon" id="theme"></button>
+        <button type="button" class="icon" id="gear" aria-label="Ayarlar" title="Ayarlar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+        </button>
         <button type="submit" class="icon go" aria-label="Üret" title="Üret">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
         </button>
       </form>
       <div class="stage" id="stage">
         <section class="grid" id="grid" aria-live="polite"></section>
-        <form class="keys" id="keys" aria-label="Cloudflare anahtarı" hidden>
+        <form class="sheet prefs" id="prefs" aria-label="Ayarlar" hidden>
+          <label>Tema
+            <select name="theme"><option value="auto">Otomatik</option><option value="light">Açık</option><option value="dark">Koyu</option></select>
+          </label>
+          <div>Kısayol <button type="button" class="chip" id="shortcut"></button></div>
+          <label>Çözünürlük <select name="resolution"></select></label>
+          <label>Kapanınca metni ve görselleri tut <select name="keep"></select></label>
+          <label>İstemi zenginleştir <input type="checkbox" name="enrich" role="switch"></label>
+          <label>Odak gidince kapat <input type="checkbox" name="closeOnBlur" role="switch"></label>
+          <label>Menü çubuğu simgesi <input type="checkbox" name="tray" role="switch"></label>
+          <div>
+            <button type="button" class="link" id="keyButton">Cloudflare anahtarı…</button>
+            <button type="button" class="link" id="quit">KIPic'ten çık</button>
+          </div>
+        </form>
+        <form class="sheet keys" id="keys" aria-label="Cloudflare anahtarı" hidden>
           <input id="account" aria-label="Cloudflare hesap kimliği" placeholder="Cloudflare hesap kimliği" autocomplete="off" autocapitalize="off" spellcheck="false">
           <input id="token" type="password" aria-label="Cloudflare API anahtarı" placeholder="API anahtarı" autocomplete="off">
           <div>

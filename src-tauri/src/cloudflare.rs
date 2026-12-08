@@ -1,9 +1,11 @@
-//! Cloudflare Workers AI: Türkçe istemi İngilizceye çevirme ve görsel üretme.
+//! Cloudflare Workers AI: istemi İngilizceye çevirip zenginleştirme ve görsel üretme.
 //!
 //! Ağ istekleri yalnız buradan yapılır; anahtar arayüze geri gönderilmez ve
 //! düz dosyaya yazılmaz, sistem anahtar zincirinde durur.
 
 use std::{
+    collections::hash_map::RandomState,
+    hash::{BuildHasher, Hasher},
     sync::{LazyLock, Mutex},
     time::Duration,
 };
@@ -12,13 +14,24 @@ use keyring::{Entry, Error as KeyringError};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-const IMAGE_MODEL: &str = "@cf/black-forest-labs/flux-1-schnell";
+const IMAGE_MODEL: &str = "@cf/black-forest-labs/flux-2-klein-4b";
+const REWRITE_MODEL: &str = "@cf/google/gemma-4-26b-a4b-it";
+/// Yedek çeviri ve anahtar sınaması: küçük ve ucuz.
 const TRANSLATE_MODEL: &str = "@cf/meta/m2m100-1.2b";
 const DASHBOARD: &str = "https://dash.cloudflare.com/?to=/:account/ai/workers-ai";
 const SERVICE: &str = "com.kipic.desktop";
 const USER: &str = "cloudflare";
-/// Görsel modelinin istem sınırı (karakter).
+/// Görsel modeline giden istemin sınırı (karakter).
 const PROMPT_LIMIT: usize = 2048;
+/// Modelin kabul ettiği en küçük kenar; daha küçük boyutlar arayüzde küçültülür.
+const MIN_SIDE: u32 = 256;
+
+const FAITHFUL: &str = "You turn a user's request, usually Turkish and sometimes English, into one English prompt for an image generation model. \
+Translate faithfully and keep every subject, name and detail; render Turkish compound nouns and idioms by their meaning. \
+Reply with the prompt only, without quotes or explanations.";
+const ENRICH: &str = " Then add a few concrete visual details (setting, light, composition, art style) that fit the mood of the request. \
+Match its tone: a playful or funny request gets a lively, expressive illustration or cinematic look, not a stiff stock photo. \
+If the user names a style, use that style. Never change the subject. Stay under 80 words.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -120,18 +133,16 @@ fn network(e: reqwest::Error) -> Failure {
     }
 }
 
-async fn run(credentials: &Credentials, model: &str, input: Value) -> Result<Value, Failure> {
+fn request(credentials: &Credentials, model: &str) -> reqwest::RequestBuilder {
     let url = format!(
         "https://api.cloudflare.com/client/v4/accounts/{}/ai/run/{model}",
         credentials.account
     );
-    let response = CLIENT
-        .post(url)
-        .bearer_auth(&credentials.token)
-        .json(&input)
-        .send()
-        .await
-        .map_err(network)?;
+    CLIENT.post(url).bearer_auth(&credentials.token)
+}
+
+async fn send(model: &str, request: reqwest::RequestBuilder) -> Result<Value, Failure> {
+    let response = request.send().await.map_err(network)?;
     let status = response.status();
     let bytes = response.bytes().await.map_err(network)?;
     let mut body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
@@ -139,36 +150,85 @@ async fn run(credentials: &Credentials, model: &str, input: Value) -> Result<Val
         // Yalnız geliştirme derlemesinde: tam hata gövdesi (anahtar içermez).
         #[cfg(debug_assertions)]
         eprintln!("Cloudflare {model} {status}: {}", body["errors"]);
+        let _ = model;
         return Err(explain(status.as_u16(), &body));
     }
     Ok(body["result"].take())
 }
 
+async fn run(credentials: &Credentials, model: &str, input: Value) -> Result<Value, Failure> {
+    send(model, request(credentials, model).json(&input)).await
+}
+
+fn prompt_text(text: Option<&str>) -> Option<String> {
+    let text = text?.trim().trim_matches('"').trim();
+    (!text.is_empty()).then(|| text.chars().take(PROMPT_LIMIT).collect())
+}
+
+/// Kelime kelime çeviri; sınama ve yedek için.
 async fn to_english(credentials: &Credentials, text: &str) -> Result<String, Failure> {
     let input = json!({ "text": text, "source_lang": "tr", "target_lang": "en" });
     let result = run(credentials, TRANSLATE_MODEL, input).await?;
-    match result["translated_text"].as_str().map(str::trim) {
-        Some(english) if !english.is_empty() => Ok(english.chars().take(PROMPT_LIMIT).collect()),
-        _ => Err(fail(Kind::Other, "Çeviri alınamadı")),
-    }
+    prompt_text(result["translated_text"].as_str()).ok_or_else(|| fail(Kind::Other, "Çeviri alınamadı"))
+}
+
+/// Dil modeli bağlamı anlayarak çevirir; istenirse görsel ayrıntı ekler.
+async fn rewrite(credentials: &Credentials, text: &str, enrich: bool) -> Result<String, Failure> {
+    let system = if enrich { format!("{FAITHFUL}{ENRICH}") } else { FAITHFUL.to_string() };
+    let input = json!({
+        "messages": [
+            { "role": "system", "content": system },
+            { "role": "user", "content": text },
+        ],
+        "temperature": if enrich { 0.7 } else { 0.2 },
+        "max_completion_tokens": 400,
+        "chat_template_kwargs": { "enable_thinking": false },
+    });
+    let result = run(credentials, REWRITE_MODEL, input).await?;
+    let content = result["choices"][0]["message"]["content"]
+        .as_str()
+        .or_else(|| result["response"].as_str());
+    prompt_text(content).ok_or_else(|| fail(Kind::Other, "Çeviri alınamadı"))
 }
 
 #[tauri::command]
-pub async fn translate(prompt: String) -> Result<String, Failure> {
+pub async fn translate(prompt: String, enrich: bool) -> Result<String, Failure> {
     let line = prompt.split_whitespace().collect::<Vec<_>>().join(" ");
-    to_english(&credentials().await?, &line).await
+    let credentials = credentials().await?;
+    let english = match rewrite(&credentials, &line, enrich).await {
+        // Dil modeli kullanılamazsa düz çeviriyle devam edilir.
+        Err(Failure { kind: Kind::Other, .. }) => to_english(&credentials, &line).await?,
+        other => other?,
+    };
+    #[cfg(debug_assertions)]
+    eprintln!("Çeviri: {line} -> {english}");
+    Ok(english)
+}
+
+/// İstenen boyuta en yakın, modelin kabul ettiği kenar (16'nın katı).
+fn side(size: u32) -> u32 {
+    size.clamp(MIN_SIDE, 1024).div_ceil(16) * 16
 }
 
 /// Tek görsel üretir; arayüz istenen sayı kadar çağırır, gelen kare hemen açılır.
 #[tauri::command]
-pub async fn generate(prompt: String) -> Result<String, Failure> {
-    // Model yalnız bu iki alanı kabul eder; "seed" gönderilirse 400 döner.
-    let input = json!({ "prompt": prompt, "steps": 4 });
-    let result = run(&credentials().await?, IMAGE_MODEL, input).await?;
+pub async fn generate(prompt: String, size: u32) -> Result<String, Failure> {
+    let side = side(size).to_string();
+    // Her çağrıda farklı tohum: aynı istemden farklı görseller çıksın.
+    let seed = RandomState::new().build_hasher().finish() % 2_147_483_647;
+    // Bu model yalnız multipart kabul eder; adım sayısı sabittir.
+    let form = reqwest::multipart::Form::new()
+        .text("prompt", prompt)
+        .text("width", side.clone())
+        .text("height", side)
+        .text("seed", seed.to_string());
+    let credentials = credentials().await?;
+    let result = send(IMAGE_MODEL, request(&credentials, IMAGE_MODEL).multipart(form)).await?;
     let image = result["image"]
         .as_str()
         .ok_or_else(|| fail(Kind::Other, "Görsel alınamadı"))?;
-    Ok(format!("data:image/jpeg;base64,{image}"))
+    let kind = if image.starts_with("iVBOR") { "png" } else { "jpeg" };
+    Ok(format!("data:image/{kind};base64,{image}"))
 }
 
 /// Kayıtlı hesap kimliği; anahtarın kendisi arayüze verilmez.
@@ -254,6 +314,15 @@ mod tests {
         assert_eq!(error(404, 7003, "Could not route to /accounts/x").kind, Kind::Key);
         assert!(error(400, 3030, "Input prompt contains NSFW content.").message.contains("filtre"));
         assert_eq!(explain(500, &Value::Null).message, "Cloudflare hatası 500");
+    }
+
+    #[test]
+    fn sizes_fit_the_model() {
+        assert_eq!(side(64), 256);
+        assert_eq!(side(360), 368);
+        assert_eq!(side(512), 512);
+        assert_eq!(side(1024), 1024);
+        assert_eq!(side(4000), 1024);
     }
 
     #[test]

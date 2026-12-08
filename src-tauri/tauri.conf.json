@@ -12,7 +12,7 @@
   "app": {
     "macOSPrivateApi": true,
     "windows": [
-      { "label": "main", "title": "KIPic", "width": 520, "height": 52, "decorations": false, "transparent": true, "resizable": false, "alwaysOnTop": true, "visible": false, "skipTaskbar": true }
+      { "label": "main", "title": "KIPic", "width": 520, "height": 52, "decorations": false, "transparent": true, "resizable": false, "alwaysOnTop": true, "visible": false, "skipTaskbar": true, "acceptFirstMouse": true }
     ],
     "security": { "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost" }
   },

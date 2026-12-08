@@ -3,20 +3,33 @@ use std::{fs, path::PathBuf};
 use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub theme: String,
     pub count: u8,
     pub shortcut: String,
+    /// Görsel kenarı (piksel).
+    pub resolution: u32,
+    /// Panel kapandıktan kaç saniye sonra metin ve görseller silinir; -1 = hiç.
+    pub keep: i32,
+    pub enrich: bool,
+    pub close_on_blur: bool,
+    /// Menü çubuğu / tepsi simgesi görünsün mü.
+    pub tray: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: "auto".into(),
-            count: 2,
+            count: 1,
             // "Super" macOS'ta Cmd, Windows'ta Win tuşudur.
             shortcut: "Super+Shift+P".into(),
+            resolution: 512,
+            keep: 5,
+            enrich: true,
+            close_on_blur: false,
+            tray: true,
         }
     }
 }

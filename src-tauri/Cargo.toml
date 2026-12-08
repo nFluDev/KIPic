@@ -15,7 +15,7 @@ tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Cloudflare istekleri; TLS sistemin kendisinden (derlemesi hızlı).
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "http2", "system-proxy"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "multipart", "http2", "system-proxy"] }
 # macOS Keychain / Windows Credential Manager.
 keyring = "4"
 
