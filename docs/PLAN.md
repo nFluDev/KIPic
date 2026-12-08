@@ -19,7 +19,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 | 1 | Yapıştır, kopyala, indir; odak dönüşü; menü çubuğu simgesi | Opus 5.5 | high | bitti |
 | 2 | Cloudflare üretimi ve çevirisi, anahtar sihirbazı (anahtar sistem anahtar zincirinde) | Sonnet 5.5 | high | bitti |
 | 2.5 | Geri bildirim: ayarlar sayfası, logo, odak/kısayol/sürükleme düzeltmeleri, daha iyi model ve istem | Sonnet 5.5 | high | bitti |
-| 3 | Yerel model testi, motor, indirme/silme, çeviri (candle + opus-mt) | Opus 5.5 | high | |
+| 3 | Yerel model testi, motor, indirme/silme, çeviri (candle + opus-mt) | Opus 5.5 | high | bitti (Intel'de CPU) |
 | 4 | İlk açılış: dil, donanım taraması, öneri, öncelik (ayarlar ve kısayol kaydedici 2.5'te yapıldı) | Opus 5.5 | medium | |
 | 5 | Paketleme: macOS ve Windows kurulum dosyaları | Sonnet 5.5 | medium | |
 
@@ -54,12 +54,24 @@ Faz 2.5 kararları:
 - Denendi (kullanıcı): yeni modellerle üretim (hız ve çalışma yeterli, Cloudflare görsel kalitesi pek beğenilmedi), kısayolla odak dışından kapatma, sürükleme, menü çubuğu simgesi.
 - Henüz denenmedi: açık panele başka uygulamadan tıklayınca o uygulamaya yapıştırma; açılış yanıp sönmesi düzeltmesi ve kalıcı izin uygulamada gözle.
 
+Faz 3 kararları:
+- Motor: stable-diffusion.cpp `master-1204-682da3a`. Intel Mac'te `scripts/motor-derle.sh` ile derlendi (Metal açık, 6 çekirdekte 21 dk), çıktı `~/Library/Application Support/com.kipic.desktop/engine/{sd-cli,sd-server}`. Windows (Vulkan) ve Apple Silicon'da hazır zip ilk modelle birlikte iner ve açılır.
+- Motor `sd-server` olarak ilk üretimde açılır (yalnız 127.0.0.1, rastgele kapı, `--no-media-view`), model bellekte kalır, 3 dk boşta kalınca ve uygulama kapanınca kapanır. Görseller sırayla üretilir.
+- RX 580 + Metal: motor çöküyor (ağırlık görünümleri Metal tamponu dışında kalıyor, AMD sürücüsü `setBuffer`'da segfault). `--prediction eps`, eager-load, segmentsiz hesap, paylaşımlı tampon, füzyon kapatma denendi, olmadı. Intel Mac'te `--backend cpu` kullanılır.
+- Ölçüm (i5-9400F, CPU, SD-Turbo 512p, 1 adım, TAESD): soğuk ilk görsel 19,5 sn, sonrakiler 9,2-10 sn, bellek 2 GB. Görsel kalitesi SD-Turbo için iyi. Büyük paket (FLUX.2 klein 4B) CPU'da dakikalar sürer; bu Mac için önerilmez, indirilmedi.
+- Kaynak sırası: büyük yerel, küçük yerel, Cloudflare; hazır olan ilki seçilir, yerel hata verirse sıradakine geçilir. İpucunda kaynak görünür ("Yapıştır · küçük yerel · …").
+- Çeviri kaynağı izler: yerel üretimde opus-mt-tr-en (candle, CPU, ışın araması 4) ile internete çıkılmaz; yerelde zenginleştirme yok. Yerel çeviri yoksa Cloudflare, o da yoksa istem olduğu gibi gider.
+- opus-mt sonuçları: "gülen hamam böceği" → "Laughing cockroach", "Düşünen Adam heykeli kahve içiyor" → "The Thinker Man is drinking coffee", deyim düz kalıyor ("kel alaka" → "bald attention"). Süre 0,1-0,6 sn, yükleme 0,3 sn.
+- opus-mt ana dalındaki ağırlık eski PyTorch biçiminde (candle okuyamıyor); aynı modelin safetensors dönüşümü (refs/pr/1, sha256 `3f0a37b9…`) indirilir. Elde dönüştürülen dosya bununla birebir aynı çıktı.
+- İndirme: adresler commit'e sabit, `.part` ile kaldığı yerden sürer, sha256 ve boyut sınanır, iptal edilebilir. Silme iki tıklama ister ("Sil" → "Silinsin mi?"). Ayarlar'da üç satır: büyük yerel, küçük yerel, yerel çeviri.
+- Denendi: motor uçtan uca (Rust testi, gerçek dosyalarla), çeviri örnekleri, ayarlar satırları açık/koyu temada (tarayıcı önizlemesi), Windows `cargo check`. Uygulama içinde yerel üretim ve indirme düğmeleri kullanıcı tarafından denenmedi.
+
 Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Store'a uygun değil), genişlik 520. 1 görsel tam, 2-3 tek sıra, 4 iki sıra. Esc önce görselleri kapatır, sonra gizler.
 
 ## Riskler
-- stable-diffusion.cpp'nin Intel Mac için hazır sürümü yok (yalnız Apple Silicon, Windows, Linux). Intel Mac'te motor bir kez derlenmeli ya da KIPic hazır derlenmiş dağıtmalı.
-- RX 580 + Metal ile üretim denenmedi.
-- opus-mt göndermeleri ("Düşünen Adam") düz çevirebilir.
+- stable-diffusion.cpp'nin Intel Mac için hazır sürümü yok. Faz 5'te KIPic derlenmiş motoru paketle getirmeli; şu anki derleme Homebrew openssl'e bağlanıyor (dağıtımda SSL kapalı derlenmeli).
+- Güncel motor AMD + Metal'de çöküyor; Intel Mac'te yerel üretim yalnız CPU'da (~10 sn/görsel). GPU için seçenekler: MoltenVK üzerinden Vulkan derlemesi ya da eski bir motor sürümü (ikisi de denenmedi).
+- opus-mt deyimleri düz çevirir ("kel alaka").
 - Cmd+Shift+P, VS Code ve Firefox kısayollarıyla çakışır.
 - Windows tarafı bu makinede denenemez.
 - Erişilebilirlik izni: imzasız paket listede görünse de izin almıyor. Sertifika yoksa geçici imza kullanılır ve izin her derlemede yeniden verilir (gerekirse `tccutil reset Accessibility com.kipic.desktop`). `npm run app` terminalden açıldığında izni terminal uygulaması taşır. Dağıtım (Faz 5) için bu yerel sertifika yetmez.

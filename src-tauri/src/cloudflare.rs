@@ -4,8 +4,6 @@
 //! düz dosyaya yazılmaz, sistem anahtar zincirinde durur.
 
 use std::{
-    collections::hash_map::RandomState,
-    hash::{BuildHasher, Hasher},
     sync::{LazyLock, Mutex},
     time::Duration,
 };
@@ -45,11 +43,11 @@ pub enum Kind {
 
 #[derive(Debug, Serialize)]
 pub struct Failure {
-    kind: Kind,
-    message: String,
+    pub kind: Kind,
+    pub message: String,
 }
 
-fn fail(kind: Kind, message: impl Into<String>) -> Failure {
+pub fn fail(kind: Kind, message: impl Into<String>) -> Failure {
     Failure { kind, message: message.into() }
 }
 
@@ -191,18 +189,18 @@ async fn rewrite(credentials: &Credentials, text: &str, enrich: bool) -> Result<
     prompt_text(content).ok_or_else(|| fail(Kind::Other, "Çeviri alınamadı"))
 }
 
-#[tauri::command]
-pub async fn translate(prompt: String, enrich: bool) -> Result<String, Failure> {
-    let line = prompt.split_whitespace().collect::<Vec<_>>().join(" ");
+/// Kayıtlı anahtar var mı (anahtar zinciri bir kez okunur).
+pub async fn has_key() -> bool {
+    blocking(read_credentials).await.ok().flatten().is_some()
+}
+
+pub async fn translate(line: &str, enrich: bool) -> Result<String, Failure> {
     let credentials = credentials().await?;
-    let english = match rewrite(&credentials, &line, enrich).await {
+    match rewrite(&credentials, line, enrich).await {
         // Dil modeli kullanılamazsa düz çeviriyle devam edilir.
-        Err(Failure { kind: Kind::Other, .. }) => to_english(&credentials, &line).await?,
-        other => other?,
-    };
-    #[cfg(debug_assertions)]
-    eprintln!("Çeviri: {line} -> {english}");
-    Ok(english)
+        Err(Failure { kind: Kind::Other, .. }) => to_english(&credentials, line).await,
+        other => other,
+    }
 }
 
 /// İstenen boyuta en yakın, modelin kabul ettiği kenar (16'nın katı).
@@ -211,11 +209,8 @@ fn side(size: u32) -> u32 {
 }
 
 /// Tek görsel üretir; arayüz istenen sayı kadar çağırır, gelen kare hemen açılır.
-#[tauri::command]
-pub async fn generate(prompt: String, size: u32) -> Result<String, Failure> {
+pub async fn generate(prompt: String, size: u32, seed: u64) -> Result<String, Failure> {
     let side = side(size).to_string();
-    // Her çağrıda farklı tohum: aynı istemden farklı görseller çıksın.
-    let seed = RandomState::new().build_hasher().finish() % 2_147_483_647;
     // Bu model yalnız multipart kabul eder; adım sayısı sabittir.
     let form = reqwest::multipart::Form::new()
         .text("prompt", prompt)

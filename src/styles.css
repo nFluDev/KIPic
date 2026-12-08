@@ -88,6 +88,14 @@ textarea::placeholder { color: var(--muted); }
 .prefs select { appearance: none; padding: 0 28px 0 12px;
   background: var(--tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23888e99' stroke-width='1.6'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 10px center; }
 .chip { min-width: 76px; padding: 0 12px; }
+/* İndirme ilerlemesi düğmenin kendisini soldan doldurur. */
+.chip.model { --p: 0%; min-width: 128px; font-variant-numeric: tabular-nums;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 38%, var(--tint)) var(--p), var(--tint) var(--p));
+  transition: --p 0.3s ease-out, color 0.2s; }
+.chip.model[data-state="installed"] { color: var(--muted); }
+.chip.model[data-state="installed"]:hover, .chip.model[data-state="confirm"] { color: var(--ink); }
+.chip.model[data-state="confirm"] { background: color-mix(in srgb, #e5484d 22%, var(--tint)); }
+@property --p { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 [role="switch"] { appearance: none; flex: none; width: 38px; height: 22px; margin-right: 2px; border-radius: 99px; background: var(--tint); cursor: pointer; transition: background-color 0.2s; }
 [role="switch"]::before { content: ""; display: block; width: 18px; height: 18px; margin: 2px; border-radius: 99px; background: #fff;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); transition: translate 0.25s var(--spring); }

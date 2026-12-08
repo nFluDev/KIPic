@@ -1,7 +1,12 @@
 mod cloudflare;
+mod engine;
+mod local_translate;
+mod models;
 mod paste;
 mod settings;
 mod shortcut;
+mod sources;
+mod translate_service;
 
 use settings::Settings;
 use std::{fs, path::PathBuf};
@@ -257,8 +262,13 @@ pub fn run() {
             hide_panel,
             pause_shortcut,
             quit,
-            cloudflare::translate,
-            cloudflare::generate,
+            sources::translate,
+            sources::generate,
+            sources::engine_state,
+            models::models_status,
+            models::download_model,
+            models::cancel_download,
+            models::delete_model,
             cloudflare::key_account,
             cloudflare::save_key,
             cloudflare::delete_key,
@@ -266,11 +276,12 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("KIPic başlatılamadı")
-        .run(|_app, _event| {
+        .run(|_app, event| match event {
+            // Yerel motor sunucusu uygulamayla birlikte kapanır.
+            tauri::RunEvent::Exit => engine::stop_now(),
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = _event {
-                show(_app);
-            }
+            tauri::RunEvent::Reopen { .. } => show(_app),
+            _ => {}
         });
 }
 

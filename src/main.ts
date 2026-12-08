@@ -231,7 +231,104 @@ prefs.addEventListener("change", () => {
 
 function openSettings() {
   fillSettings();
+  void refreshModels();
   openSheet(prefs);
+}
+
+// ---- Yerel modeller ----
+
+type ModelStatus = { id: string; size: number; installed: boolean; downloading: boolean; done: number };
+const modelRows = [...prefs.querySelectorAll<HTMLElement>("[data-model]")];
+const models = new Map<string, ModelStatus>();
+const gb = (bytes: number) => `${(bytes / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`;
+const percent = (m: ModelStatus) => Math.floor((m.done / m.size) * 100);
+let engine = { ready: true, downloadable: false };
+
+function drawModel(id: string) {
+  const m = models.get(id);
+  const button = prefs.querySelector<HTMLButtonElement>(`[data-model="${id}"] .chip`);
+  if (!m || !button) return;
+  const state = button.dataset.state === "confirm" && m.installed ? "confirm"
+    : m.downloading ? "downloading" : m.installed ? "installed" : "absent";
+  button.dataset.state = state;
+  button.style.setProperty("--p", m.downloading || (!m.installed && m.done) ? `${percent(m)}%` : "0%");
+  button.textContent = {
+    confirm: "Silinsin mi?",
+    downloading: `%${percent(m)} · Durdur`,
+    installed: "Sil",
+    absent: m.done ? `Sürdür · %${percent(m)}` : `İndir · ${gb(m.size)}`,
+  }[state];
+  button.title = state === "installed" ? `${gb(m.size)} · diskten siler` : "";
+}
+
+// Tarayıcı önizlemesinde örnek durum: düzen uygulamasız da görülebilsin.
+const sampleModels: ModelStatus[] = [
+  { id: "large", size: 5_207_178_964, installed: false, downloading: false, done: 0 },
+  { id: "small", size: 2_033_538_668, installed: true, downloading: false, done: 2_033_538_668 },
+  { id: "tr", size: 309_107_739, installed: false, downloading: true, done: 140_000_000 },
+];
+
+async function refreshModels() {
+  const [list, state] = isTauri()
+    ? await Promise.all([invoke<ModelStatus[]>("models_status"), invoke<typeof engine>("engine_state")])
+    : [sampleModels, engine];
+  engine = state;
+  for (const m of list) models.set(m.id, m);
+  modelRows.forEach((row) => drawModel(row.dataset.model!));
+}
+
+async function download(id: string) {
+  const m = models.get(id)!;
+  m.downloading = true;
+  drawModel(id);
+  try {
+    // Windows ve Apple Silicon'da motor ilk modelle birlikte iner.
+    if (id !== "tr" && !engine.ready && engine.downloadable) await invoke("download_model", { id: "engine" });
+    await invoke("download_model", { id });
+    await refreshModels();
+    say(id === "tr" || engine.ready ? "Model hazır" : "Model hazır · yerel motor bu Mac'te yok", 3200);
+  } catch (e) {
+    await refreshModels();
+    if (String(e) !== "cancelled") say(`İndirilemedi: ${e}`, 4200);
+  }
+}
+
+let confirmTimer = 0;
+modelRows.forEach((row) => {
+  const id = row.dataset.model!;
+  const button = row.querySelector<HTMLButtonElement>(".chip")!;
+  button.addEventListener("click", async () => {
+    const m = models.get(id);
+    if (!m) return;
+    if (m.downloading) return void invoke("cancel_download", { id });
+    if (!m.installed) return void download(id);
+    // Silme iki tıklama ister; 3 sn içinde onaylanmazsa vazgeçilir.
+    if (button.dataset.state !== "confirm") {
+      button.dataset.state = "confirm";
+      drawModel(id);
+      clearTimeout(confirmTimer);
+      confirmTimer = window.setTimeout(() => { button.dataset.state = ""; drawModel(id); }, 3000);
+      return;
+    }
+    clearTimeout(confirmTimer);
+    button.dataset.state = "";
+    try {
+      await invoke("delete_model", { id });
+      say("Model silindi");
+    } catch (e) {
+      say(`Silinemedi: ${e}`, 3200);
+    }
+    await refreshModels();
+  });
+});
+
+if (isTauri()) {
+  void listen<{ id: string; done: number; total: number }>("model-progress", ({ payload }) => {
+    const m = models.get(payload.id);
+    if (!m) return;
+    m.done = payload.done;
+    drawModel(payload.id);
+  });
 }
 gear.addEventListener("click", () => (sheet === prefs ? closeSheet() : openSettings()));
 
@@ -422,7 +519,7 @@ const saveShot = (img: HTMLImageElement, i: number) =>
     say(`İndirilenler'e kaydedildi · ${name}`, 2600);
   }, "İndirilemedi");
 
-function card(src: string, prompt: string, english: string) {
+function card(src: string, prompt: string, english: string, source: Source) {
   const el = document.createElement("div");
   el.className = "shot ready";
   el.innerHTML = `
@@ -436,8 +533,8 @@ function card(src: string, prompt: string, english: string) {
   img.src = src;
   const paste = el.querySelector<HTMLButtonElement>(".paste")!;
   paste.setAttribute("aria-label", "Görseli sohbete yapıştır");
-  // İpucunda modele giden İngilizce istem görünür.
-  paste.title = `Yapıştır · ${english}`;
+  // İpucunda kaynak ve modele giden İngilizce istem görünür.
+  paste.title = `Yapıştır · ${sourceNames[source]} · ${english}`;
   const position = () => [...grid.children].indexOf(el);
   paste.addEventListener("click", () => pasteShot(img));
   el.querySelector(".copy")!.addEventListener("click", () => copyShot(img));
@@ -448,6 +545,8 @@ function card(src: string, prompt: string, english: string) {
 // ---- Üretim ----
 
 type Failure = { kind: "key" | "quota" | "network" | "other"; message: string };
+type Source = "large" | "small" | "cloudflare";
+const sourceNames: Record<Source, string> = { large: "büyük yerel", small: "küçük yerel", cloudflare: "Cloudflare" };
 const failure = (e: unknown): Failure =>
   typeof e === "object" && e !== null && "kind" in e ? (e as Failure) : { kind: "other", message: String(e) };
 
@@ -470,11 +569,14 @@ async function generate(prompt: string) {
   grid.replaceChildren(...slots);
   setShown(slots.length);
   try {
-    const english = await invoke<string>("translate", { prompt, enrich: settings.enrich });
+    const { english, source } = await invoke<{ english: string; source: Source }>("translate", {
+      prompt, enrich: settings.enrich,
+    });
+    // Yerel motor görselleri sırayla üretir; kareler geldikçe dolar.
     const results = await Promise.allSettled(
       slots.map(async () => {
-        const data = await invoke<string>("generate", { prompt: english, size });
-        const shot = card(await resized(data, size), prompt, english);
+        const image = await invoke<{ data: string; source: Source }>("generate", { prompt: english, size, source });
+        const shot = card(await resized(image.data, size), prompt, english, image.source);
         await shot.querySelector("img")!.decode();
         grid.querySelector(".pending")?.replaceWith(shot);
       }),

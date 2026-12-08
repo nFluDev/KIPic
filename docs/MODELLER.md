@@ -1,25 +1,36 @@
-# Model testi indirme listesi
+# Yerel modeller
 
-Boyutlar Hugging Face ve GitHub'dan 2026-12-08'de sorgulandı. Henüz hiçbiri indirilmedi.
+Boyutlar ve sha256 Hugging Face ve GitHub'dan 2026-12-08'de sorgulandı; adresler commit'e sabit (src-tauri/src/models.rs).
+Dosyalar `~/Library/Application Support/com.kipic.desktop/models/<paket>/` altında.
 
-## Küçük paket (yaklaşık 2,3 GB)
+## Küçük paket `small` (2,03 GB) · bu Mac'te kurulu
 | Dosya | Kaynak | Boyut | Lisans |
 |---|---|---|---|
 | sd_turbo-f16-q8_0.gguf | huggingface.co/Green-Sky/SD-Turbo-GGUF | 2,02 GB | Stability AI Community |
-| TAESD (hızlı çözücü) | huggingface.co/madebyollin/taesd | ~0,01 GB | MIT |
-| opus-mt-tr-en (çeviri) | huggingface.co/Helsinki-NLP/opus-mt-tr-en | 0,31 GB | Apache-2.0 |
+| taesd.safetensors (diffusion_pytorch_model.safetensors) | huggingface.co/madebyollin/taesd | 9,8 MB | MIT |
 
-## Büyük paket (yaklaşık 5,2 GB)
+Ayar: 1 adım, CFG 1.0, Euler a, en çok 512p. Intel Mac CPU'da ~10 sn/görsel.
+
+## Yerel çeviri `tr` (0,31 GB) · bu Mac'te kurulu
+| Dosya | Kaynak | Boyut | Lisans |
+|---|---|---|---|
+| config.json, vocab.json, source.spm | huggingface.co/Helsinki-NLP/opus-mt-tr-en | 2,4 MB | Apache-2.0 |
+| model.safetensors (refs/pr/1) | aynı depo | 306,7 MB | Apache-2.0 |
+
+## Büyük paket `large` (5,21 GB) · indirilmedi
 | Dosya | Kaynak | Boyut | Lisans |
 |---|---|---|---|
 | flux-2-klein-4b-Q4_0.gguf | huggingface.co/leejet/FLUX.2-klein-4B-GGUF | 2,46 GB | Apache-2.0 |
 | Qwen3-4B-Q4_K_M.gguf | huggingface.co/unsloth/Qwen3-4B-GGUF | 2,50 GB | Apache-2.0 |
 | full_encoder_small_decoder.safetensors | huggingface.co/black-forest-labs/FLUX.2-small-decoder | 0,25 GB | Apache-2.0 |
 
-Alternatif: Z-Image Turbo Q4_K (3,86 GB) + aynı Qwen3 + VAE (boyutu doğrulanmadı).
+Ayar: 4 adım, CFG 1.0, en çok 1024p. GPU'suz Mac'te önerilmez.
 
-## Motor
-github.com/leejet/stable-diffusion.cpp: Intel Mac için hazır sürüm yok, kaynaktan derlenecek (C++, süre ölçülmedi).
+## Motor `engine`
+github.com/leejet/stable-diffusion.cpp `master-1204-682da3a`:
+- Windows: sd-master-682da3a-bin-win-vulkan-x64.zip (32,5 MB), ilk modelle iner. Denenmedi.
+- Apple Silicon: sd-master-682da3a-bin-Darwin-macOS-26.7.2-arm64.zip (48,0 MB). Denenmedi.
+- Intel Mac: hazır sürüm yok; `scripts/motor-derle.sh` (21 dk). AMD + Metal çöküyor, CPU kullanılır.
 
 ## Diğer diller
-opus-mt es/de/fr/ru/zh-en paketleri de yaklaşık 0,3 GB (Apache-2.0 veya CC-BY-4.0).
+opus-mt es/de/fr/ru/zh-en paketleri de yaklaşık 0,3 GB (Apache-2.0 veya CC-BY-4.0). Henüz katalogda değil.

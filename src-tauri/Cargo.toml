@@ -18,6 +18,14 @@ serde_json = "1"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "multipart", "http2", "system-proxy"] }
 # macOS Keychain / Windows Credential Manager.
 keyring = "4"
+# Yerel çeviri (opus-mt) işlemcide; ek C++ derlemesi yok.
+candle-core = "0.11.1"
+candle-nn = "0.11.1"
+candle-transformers = "0.11.1"
+# Model indirme: sha256 sınaması, motor zip'i (Windows, Apple Silicon), sunucu bekleme.
+sha2 = "0.11"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+tokio = { version = "1", features = ["sync", "time"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
@@ -37,3 +45,20 @@ strip = true
 lto = true
 codegen-units = 1
 opt-level = "s"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+# Yerel çeviri hata ayıklama derlemesinde de hızlı olsun (`npm run app:paket` --debug derler).
+[profile.dev.package.candle-core]
+opt-level = 3
+[profile.dev.package.candle-nn]
+opt-level = 3
+[profile.dev.package.candle-transformers]
+opt-level = 3
+[profile.dev.package.gemm]
+opt-level = 3
+[profile.dev.package.gemm-common]
+opt-level = 3
+[profile.dev.package.gemm-f32]
+opt-level = 3
