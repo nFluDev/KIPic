@@ -55,7 +55,7 @@ textarea::placeholder { color: var(--muted); }
 .go:disabled svg { animation: rise 0.7s ease-in-out infinite; }
 
 /* Görseller kenardan kenara; boşluk yok, yalnızca ince ayraç. */
-.stage { height: 0; overflow: hidden; transition: height var(--grow) var(--spring); }
+.stage { height: 0; overflow: clip; transition: height var(--grow) var(--spring); }
 .grid { display: grid; gap: 2px; height: 100%; grid-template: 1fr 1fr / 1fr 1fr; }
 .grid[data-count="1"] { grid-template: 1fr / 1fr; }
 .grid[data-count="2"] { grid-template: 1fr / 1fr 1fr; }
@@ -74,14 +74,30 @@ textarea::placeholder { color: var(--muted); }
 .tools button:hover { background: var(--accent); color: var(--accent-ink); transform: scale(1.1); }
 @media (hover: none) { .tools button { opacity: 1; translate: 0 0; } }
 
+/* Anahtar sihirbazı: yalnız gerektiğinde, görsellerin yerinde açılır. */
+.keys { display: grid; gap: 6px; padding: 0 8px 8px; }
+.keys:not([inert]) { animation: enter 0.28s var(--spring); }
+.keys input { min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--tint); color: inherit; font: inherit; user-select: text; }
+.keys input::placeholder { color: var(--muted); }
+.keys div { display: flex; gap: 6px; }
+.link, .save { height: 36px; padding: 0 12px; border-radius: 11px; }
+.link { color: var(--muted); }
+.link:hover { background: var(--tint); color: var(--ink); }
+.save { margin-left: auto; padding: 0 18px; background: var(--accent); color: var(--accent-ink); }
+.save:disabled { cursor: default; opacity: 0.55; }
+[hidden] { display: none !important; }
+
 .shot.pending { animation: wait 0.9s ease-in-out infinite alternate; }
 .shot.ready img { animation: develop 0.7s ease-out backwards; animation-delay: calc(var(--i) * 90ms); }
 
 /* Görsellerin üst kenarında: kısa ekranda panelin altı taşsa da görünür. */
 .toast { position: absolute; left: 50%; top: 62px; translate: -50% -8px; opacity: 0; pointer-events: none; white-space: nowrap;
+  width: max-content; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis;
   padding: 6px 12px; border-radius: 99px; background: rgb(18 20 25 / 0.82); color: #fff; font-size: 12px;
   transition: opacity 0.2s, translate 0.3s var(--spring); }
 .toast.on { opacity: 1; translate: -50% 0; }
+/* Görsel yokken panel tek satır kalır; bildirim satırın üstünde belirir. */
+.toast.solo { top: 12px; }
 
 @keyframes enter { from { opacity: 0; scale: 0.96; translate: 0 -6px; } }
 @keyframes leave { to { opacity: 0; scale: 0.97; } }

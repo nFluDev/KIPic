@@ -1,3 +1,4 @@
+mod cloudflare;
 mod paste;
 mod settings;
 mod shortcut;
@@ -135,8 +136,9 @@ fn toggle(app: &AppHandle) {
 
 fn tray(app: &tauri::App) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "KIPic'i aç", true, None::<&str>)?;
+    let keys = MenuItem::with_id(app, "keys", "Cloudflare anahtarı…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &keys, &PredefinedMenuItem::separator(app)?, &quit])?;
     let builder = TrayIconBuilder::with_id("main");
     // macOS: menü çubuğuna uyan tek renkli şablon; Windows: renkli uygulama simgesi.
     #[cfg(target_os = "macos")]
@@ -150,6 +152,10 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
+            "keys" => {
+                show(app);
+                let _ = app.emit("keys", ());
+            }
             "quit" => app.exit(0),
             _ => {}
         });
@@ -204,7 +210,13 @@ pub fn run() {
             can_paste,
             paste,
             save_image,
-            hide_panel
+            hide_panel,
+            cloudflare::translate,
+            cloudflare::generate,
+            cloudflare::key_account,
+            cloudflare::save_key,
+            cloudflare::delete_key,
+            cloudflare::open_dashboard
         ])
         .build(tauri::generate_context!())
         .expect("KIPic başlatılamadı")

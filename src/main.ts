@@ -30,13 +30,17 @@ async function save() {
 }
 
 let toastTimer = 0;
+function hush() {
+  clearTimeout(toastTimer);
+  toast.classList.remove("on");
+}
 function say(message: string, ms = 1800) {
-  // Kapalı panelde bildirime yer yok; ipucu metninde gösterilir.
-  if (!stage.offsetHeight) return void (text.placeholder = message);
+  // Görsel yokken bildirim tek satırın üstünde görünür; panel büyümez.
+  toast.classList.toggle("solo", !shown || !keys.hidden);
   toast.textContent = message;
   toast.classList.add("on");
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => toast.classList.remove("on"), ms);
+  toastTimer = window.setTimeout(hush, ms);
 }
 
 // Büyüyen panel ekranın altından taşarsa yukarı kayar; küçülünce yerine döner.
@@ -75,10 +79,14 @@ function fit(stageHeight: number) {
 const stageHeightFor = (n: number) => Math.round(n === 2 ? WIDTH / 2 : n === 3 ? WIDTH / 3 : WIDTH);
 let shown = 0;
 
+const keys = $<HTMLFormElement>("keys");
+const keysOpen = () => !keys.hidden && !keys.inert;
+const stageHeight = () => (keysOpen() ? keys.offsetHeight : shown ? stageHeightFor(shown) : 0);
+
 function autosize() {
   text.style.height = "auto";
   text.style.height = `${text.scrollHeight}px`;
-  fit(shown ? stageHeightFor(shown) : 0);
+  fit(stageHeight());
 }
 
 const countGroup = $("count");
@@ -127,12 +135,6 @@ applyTheme();
 
 const copyIcon = icon("M9 9h11v11H9zM5 15H4V4h11v1");
 const downloadIcon = icon("M12 4v11m-5-5 5 5 5-5M5 20h14");
-
-function sample(i: number) {
-  const hue = [152, 212, 28, 330][i];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480"><rect width="480" height="480" fill="hsl(${hue} 45% 62%)"/><circle cx="240" cy="270" r="130" fill="hsl(${hue} 40% 34%)"/><circle cx="320" cy="150" r="62" fill="hsl(${hue} 50% 80%)"/></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
 
 // Pano her yerde PNG ister; SVG ve diğer biçimler tuvalde PNG'ye çevrilir.
 const pngs = new WeakMap<HTMLImageElement, Promise<Uint8Array>>();
@@ -215,71 +217,183 @@ const saveShot = (img: HTMLImageElement, i: number) =>
     say(`İndirilenler'e kaydedildi · ${name}`, 2600);
   }, "İndirilemedi");
 
-function card(i: number) {
+function card(i: number, src: string, prompt: string, english: string) {
   const el = document.createElement("div");
   el.className = "shot ready";
   el.style.setProperty("--i", String(i));
   el.innerHTML = `
-    <button class="paste" aria-label="${i + 1}. görseli sohbete yapıştır"><img alt="Örnek görsel ${i + 1}" src="${sample(i)}"></button>
+    <button class="paste" aria-label="${i + 1}. görseli sohbete yapıştır"><img></button>
     <div class="tools">
       <button class="copy" aria-label="Kopyala" title="Kopyala">${copyIcon}</button>
       <button class="download" aria-label="İndir" title="İndir">${downloadIcon}</button>
     </div>`;
   const img = el.querySelector("img")!;
+  img.alt = prompt;
+  img.src = src;
+  // İpucunda modele giden İngilizce çeviri görünür.
+  el.querySelector<HTMLButtonElement>(".paste")!.title = `Yapıştır · ${english}`;
   el.querySelector(".paste")!.addEventListener("click", () => pasteShot(img));
   el.querySelector(".copy")!.addEventListener("click", () => copyShot(img));
   el.querySelector(".download")!.addEventListener("click", () => saveShot(img, i));
   return el;
 }
 
-form.addEventListener("submit", (e) => {
-  e.preventDefault();
-  if (go.disabled) return;
-  if (!text.value.trim()) {
-    form.classList.remove("shake");
-    void form.offsetWidth; // animasyonu baştan başlat
-    form.classList.add("shake");
-    return text.focus();
-  }
+type Failure = { kind: "key" | "quota" | "network" | "other"; message: string };
+const failure = (e: unknown): Failure =>
+  typeof e === "object" && e !== null && "kind" in e ? (e as Failure) : { kind: "other", message: String(e) };
+
+function report(error: Failure, prompted: boolean) {
+  if (error.kind === "key") void openKeys(prompted);
+  say(error.message, 4200);
+}
+
+function setShown(n: number) {
+  shown = n;
+  if (n) grid.dataset.count = String(n);
+  fit(stageHeight());
+}
+
+// Önce istem İngilizceye çevrilir; kareler aynı anda istenir, gelen hemen açılır.
+async function generate(prompt: string) {
   go.disabled = true;
-  shown = settings.count;
-  grid.dataset.count = String(shown);
-  const slots = Array.from({ length: shown }, () => {
+  hush();
+  const slots = Array.from({ length: settings.count }, () => {
     const el = document.createElement("div");
     el.className = "shot pending";
     return el;
   });
   grid.replaceChildren(...slots);
-  fit(stageHeightFor(shown));
-  setTimeout(() => {
-    slots.forEach((slot, i) => slot.replaceWith(card(i)));
-    say("Örnek görseller: model henüz bağlı değil");
+  setShown(slots.length);
+  try {
+    const english = await invoke<string>("translate", { prompt });
+    const results = await Promise.allSettled(
+      slots.map(async (slot, i) => {
+        const shot = card(i, await invoke<string>("generate", { prompt: english }), prompt, english);
+        await shot.querySelector("img")!.decode();
+        slot.replaceWith(shot);
+      }),
+    );
+    const failed = results.filter((r) => r.status === "rejected");
+    if (failed.length) throw failed[0].reason;
+  } catch (e) {
+    grid.querySelectorAll(".pending").forEach((slot) => slot.remove());
+    setShown(grid.childElementCount);
+    report(failure(e), true);
+  } finally {
     go.disabled = false;
-  }, 900);
+  }
+}
+
+// Anahtar sihirbazı görsellerin yerinde açılır; kapanınca görseller geri gelir.
+const account = $<HTMLInputElement>("account");
+const token = $<HTMLInputElement>("token");
+const forget = $<HTMLButtonElement>("forget");
+const saveButton = keys.querySelector<HTMLButtonElement>(".save")!;
+let resume = false; // anahtar üretim sırasında istendiyse, kaydedince üretim sürer
+
+async function openKeys(prompted = false) {
+  resume = prompted;
+  if (keysOpen()) return;
+  keys.hidden = false;
+  keys.inert = false;
+  grid.hidden = true;
+  fit(stageHeight());
+  const saved = await invoke<string | null>("key_account").catch(() => null);
+  account.value ||= saved ?? "";
+  forget.hidden = !saved;
+  (account.value ? token : account).focus();
+}
+
+function closeKeys() {
+  keys.inert = true;
+  token.value = "";
+  resume = false;
+  const done = () => {
+    if (!keys.inert) return;
+    keys.hidden = true;
+    grid.hidden = false;
+  };
+  // Görsel varsa hemen yerine döner; yoksa panel kapanana kadar sihirbaz görünür.
+  if (shown) done();
+  else void wait(420).then(done);
+  fit(stageHeight());
+  text.focus();
+}
+
+keys.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (saveButton.disabled) return;
+  saveButton.disabled = true;
+  say("Anahtar sınanıyor…", 60_000);
+  try {
+    await invoke("save_key", { account: account.value, token: token.value });
+    const again = resume && text.value.trim();
+    closeKeys();
+    say("Anahtar kaydedildi");
+    if (again) void generate(again);
+  } catch (e) {
+    say(failure(e).message, 4200);
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+forget.addEventListener("click", async () => {
+  try {
+    await invoke("delete_key");
+    account.value = token.value = "";
+    closeKeys();
+    say("Anahtar silindi");
+  } catch (e) {
+    say(failure(e).message, 4200);
+  }
+});
+$("where").addEventListener("click", () => {
+  void invoke("open_dashboard").catch((e) => say(failure(e).message, 4200));
 });
 
-text.addEventListener("input", autosize);
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (go.disabled) return;
+  const prompt = text.value.trim();
+  if (!prompt) {
+    form.classList.remove("shake");
+    void form.offsetWidth; // animasyonu baştan başlat
+    form.classList.add("shake");
+    return text.focus();
+  }
+  if (!isTauri()) return say("Yalnız uygulamada çalışır");
+  if (keysOpen()) closeKeys();
+  void generate(prompt);
+});
+
+text.addEventListener("input", () => { hush(); autosize(); });
 text.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
 });
 
-// Esc: önce görselleri kapatır, sonra pencereyi gizler.
+// Esc: önce sihirbazı ya da görselleri kapatır, sonra pencereyi gizler.
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (shown && !go.disabled) {
-    shown = 0;
-    toast.classList.remove("on");
-    fit(0);
+  if (keysOpen()) {
+    hush();
+    closeKeys();
+  } else if (shown && !go.disabled) {
+    hush();
+    setShown(0);
   } else if (isTauri()) {
     void dismiss();
   }
 });
 // Kısayol panel açıkken basılırsa Rust kapanışı buraya bırakır.
-if (isTauri()) void listen("dismiss", dismiss);
+if (isTauri()) {
+  void listen("dismiss", dismiss);
+  void listen("keys", () => void openKeys());
+}
 window.addEventListener("focus", () => {
   panel.classList.remove("leave");
   panel.classList.add("enter");
-  text.focus();
+  // Tarayıcıdan anahtar kopyalayıp dönünce imleç sihirbazda kalır.
+  if (!keysOpen()) text.focus();
 });
 panel.addEventListener("animationend", (e) => {
   if (e.animationName === "enter") panel.classList.remove("enter");

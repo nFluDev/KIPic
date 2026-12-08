@@ -17,7 +17,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 |---|---|---|---|---|
 | 0 | Altyapı ve minimal animasyonlu panel | Sonnet 5.5 | medium | bitti |
 | 1 | Yapıştır, kopyala, indir; odak dönüşü; menü çubuğu simgesi | Opus 5.5 | high | bitti |
-| 2 | Cloudflare üretimi ve çevirisi, anahtar sihirbazı (anahtar sistem anahtar zincirinde) | Sonnet 5.5 | high | sırada |
+| 2 | Cloudflare üretimi ve çevirisi, anahtar sihirbazı (anahtar sistem anahtar zincirinde) | Sonnet 5.5 | high | bitti |
 | 3 | Yerel model testi, motor, indirme/silme, çeviri (candle + opus-mt) | Opus 5.5 | high | |
 | 4 | İlk açılış: dil, donanım taraması, öneri, öncelik; ayarlar ve kısayol kaydedici | Opus 5.5 | medium | |
 | 5 | Paketleme: macOS ve Windows kurulum dosyaları | Sonnet 5.5 | medium | |
@@ -32,6 +32,13 @@ Faz 1 kararları:
 - Büyüyen panel ekranın altından taşarsa yukarı kayar, küçülünce yerine döner; bildirim görsellerin üst kenarında.
 - Denendi (macOS 26, Intel): TextEdit'e ve WhatsApp "Sen" sohbetine yapıştırma (gönderilmedi), iki ekran arasında odak dönüşü, kısayol aç/kapat, Esc, tepsi menüsü, kopyala, indir, izinsiz yol.
 - Windows kodu yalnız `cargo check --target x86_64-pc-windows-msvc` ile derlendi; çalıştırılarak denenmedi.
+
+Faz 2 kararları:
+- Ağ istekleri yalnız Rust'ta (src-tauri/src/cloudflare.rs); CSP değişmedi, anahtar arayüze geri verilmez.
+- Görsel `@cf/black-forest-labs/flux-1-schnell` (yalnız `prompt` ve `steps`; `seed` 400 döndürüyor), çeviri `@cf/meta/m2m100-1.2b` (tr → en).
+- Hesap kimliği + anahtar tek kayıtta: Keychain / Credential Manager, `com.kipic.desktop` / `cloudflare`. Kaydetmeden önce küçük bir çeviriyle sınanır.
+- Denendi (macOS): gerçek anahtarla 4 görsel, Türkçe istemin çevirisi, Keychain kaydı. Windows yalnız `cargo check` ile derlendi (llvm-rc yerine boş taklitle).
+- Geçici imza her derlemede değiştiği için Keychain her yeni derlemede bir kez izin sorar.
 
 Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Store'a uygun değil), genişlik 520. 1 görsel tam, 2-3 tek sıra, 4 iki sıra. Esc önce görselleri kapatır, sonra gizler.
 

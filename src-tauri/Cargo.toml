@@ -14,6 +14,10 @@ tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-pn
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Cloudflare istekleri; TLS sistemin kendisinden (derlemesi hızlı).
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "http2", "system-proxy"] }
+# macOS Keychain / Windows Credential Manager.
+keyring = "4"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

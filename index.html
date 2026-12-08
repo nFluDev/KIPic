@@ -22,7 +22,18 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
         </button>
       </form>
-      <div class="stage" id="stage"><section class="grid" id="grid" aria-live="polite"></section></div>
+      <div class="stage" id="stage">
+        <section class="grid" id="grid" aria-live="polite"></section>
+        <form class="keys" id="keys" aria-label="Cloudflare anahtarı" hidden>
+          <input id="account" aria-label="Cloudflare hesap kimliği" placeholder="Cloudflare hesap kimliği" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <input id="token" type="password" aria-label="Cloudflare API anahtarı" placeholder="API anahtarı" autocomplete="off">
+          <div>
+            <button type="button" class="link" id="where">Nereden alırım?</button>
+            <button type="button" class="link" id="forget" hidden>Anahtarı sil</button>
+            <button type="submit" class="save">Kaydet</button>
+          </div>
+        </form>
+      </div>
       <p class="toast" id="toast" role="status"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
