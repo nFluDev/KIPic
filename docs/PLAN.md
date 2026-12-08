@@ -11,7 +11,8 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 - Kaynaklar öncelik sırasıyla denenir: varsayılan Gemini > OpenAI > Cloudflare > Hugging Face > yerel; sıra geliştirici seçeneklerinden sürükle bırakla değişir. Anahtarı olmayan kaynak atlanır, kotası dolan anahtar/kaynak sıradakine bırakır, kota yenilenince öncelikli kaynağa dönülür.
 - Hiçbir model indirili gelmez. Anahtar da model de yoksa üretimde uyarı çıkar ve ayarlar açılır.
 - Büyük yerel model isteğe bağlı; bu Mac'te (Intel + RX 580) çalıştırılmayacak.
-- Yerelde istem seçilen dilden İngilizceye çevrilir.
+- Yerelde istem İngilizceye çevrilir (yerel çeviri şimdilik yalnız Türkçeden).
+- Arayüz 8 dilde (en, tr, de, es, ru, ja, zh, ar); ilk açılışta sistem dili, desteklenmiyorsa İngilizce.
 - Ücret yok: gömülü anahtar yok, herkes kendi anahtarını girer.
 
 ## Aşamalar
@@ -24,6 +25,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 | 3 | Yerel model testi, motor, indirme/silme, çeviri (candle + opus-mt) | Opus 5.5 | high | bitti (Intel'de CPU) |
 | 3.5 | Kaynaklar: Gemini, OpenAI, Hugging Face, çoklu anahtar, öncelik sırası, geliştirici seçenekleri | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda) |
 | 4 | İlk açılış: dil, donanım taraması, öneri, öncelik; sistemle başlat (ayarlar ve kısayol kaydedici 2.5'te yapıldı) | Opus 5.5 | medium | bitti (uygulama içi deneme kullanıcıda) |
+| 4.5 | Diller: arayüz, hatalar, tepsi menüsü ve loglar 8 dilde; ortak çeviri dosyaları | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda) |
 | 5 | Paketleme: macOS ve Windows kurulum dosyaları | Sonnet 5.5 | medium | |
 
 Faz 1 kararları:
@@ -91,10 +93,21 @@ Faz 4 kararları:
 - Tarama (src-tauri/src/hardware.rs) yalnız okur, dışarı bir şey gitmez. macOS: `sysctl` (bellek, işlemci, `hw.optional.arm64` ile Rosetta altında da Apple Silicon), `system_profiler SPDisplaysDataType -json` (~0,7 sn). Windows: DXGI bağdaştırıcıları (ayrık bellek; 1 GB altı tümleşik sayılır), `GlobalMemoryStatusEx`, kayıt defterinden işlemci adı.
 - Öneri (`advise`, testli): Apple Silicon 16 GB+ → büyük yerel önce, Cloudflare yedek; daha az bellek → Cloudflare önce, küçük yerel yedek. Windows NVIDIA/AMD 8 GB+ ekran belleği ve 16 GB+ bellek → büyük yerel önce; değilse Cloudflare önce. Intel Mac (AMD dahil) her zaman Cloudflare önce (motor CPU'da), 8 GB+ bellekte küçük yerel yedek. API önerisi Cloudflare çünkü ücretsiz katmanı olan tek görsel kaynağı. Sıralar: API önce `cloudflare, gemini, openai, huggingface, local`; yerel önce `local, cloudflare, gemini, openai, huggingface`.
 - Bu Mac'in taraması: "Intel Core i5-9400F · AMD Radeon RX 580 8 GB · 16 GB RAM" → Cloudflare › küçük yerel.
-- İstem dili `settings.lang` ("tr" varsayılan). English seçilince çeviri atlanır: zenginleştirme kapalıysa istem olduğu gibi gider, açıksa sağlayıcının metin modeli yazar; yerelde opus-mt kullanılmaz (yalnız Türkçeden çevirir). Arayüz Türkçe kaldı (soru açık). Ayarlar'da da "İstem dili" seçimi var.
+- İstem dili `settings.lang` ("tr" varsayılan). English seçilince çeviri atlanır: zenginleştirme kapalıysa istem olduğu gibi gider, açıksa sağlayıcının metin modeli yazar; yerelde opus-mt kullanılmaz (yalnız Türkçeden çevirir). Arayüz dili Faz 4.5'te eklendi (aşağıda).
 - Sistemle başlat: `tauri-plugin-autostart` (macOS LaunchAgent, Windows HKCU Run), `--autostart` bayrağıyla açılır; o zaman panel görünmez, menü çubuğunda bekler (ilk kurulum görülmediyse görünür). Doğrusu işletim sisteminde: ayarlar açılırken oradan okunur, reddedilirse anahtar geri döner. Ayarlar'da "Sistemle başlat" anahtarı; ilk açılışta açık önerilir. Varsayılan kapalı.
 - Denendi: Rust testleri (öneri kuralları, system_profiler çıktısı), bu Mac'te gerçek tarama, Windows `cargo check` (DXGI, kayıt defteri, bellek), tarayıcı önizlemesinde açık/koyu tema, Kur akışı (`?bos`), ayarlar satırları. `npm run app:paket` derlendi.
 - Henüz denenmedi: uygulama içinde ilk açılış ve sistemle başlatma (oturum kapatıp açınca panelin görünmemesi). Windows tarafı yalnız derlendi. Paketli uygulamanın LaunchAgent'ı derleme klasöründeki yolu gösterir; Faz 5'te kurulu yolla yeniden sınanmalı.
+
+Faz 4.5 kararları (diller):
+- Bütün metinler `locales/<kod>.json` dosyalarında (düz anahtarlar, `{ad}` yer tutucuları); arayüz (Vite `import.meta.glob`) ve Rust (build.rs ile ikiliye gömülür) aynı dosyaları okur. Yeni dil = yeni dosya; başka hiçbir şey değişmez. `locales/README.md` katkı rehberi (İngilizce, GitHub için); `cargo test i18n` eksik/fazla anahtarı ve yer tutucuyu yakalar. Eksik değer İngilizceye düşer.
+- Diller: English (başvuru), Türkçe, Deutsch, Español, Русский, 日本語, 中文 (basitleştirilmiş), العربية. Çeviriler bizim; anadili konuşan biri gözden geçirmedi.
+- İki ayar: `settings.ui` (arayüz dili, boş = sistem; sistem dilleri sırayla `sys-locale` ile okunur, ilk desteklenen seçilir, yoksa İngilizce) ve `settings.lang` (istem dili, boş = arayüzle aynı). Faz 4'ün `lang: "tr"` kaydı istem dili olarak kalır. İlk açılış sayfasında tek "Dil" seçimi: arayüzü hemen değiştirir, istem dilini arayüze bağlar. Ayarlar'da "Dil" (Sistem · …) ve "İstem dili" (Aynı · …) ayrı.
+- Rust'ta `t!("anahtar", ad = değer)`: hatalar, kota bildirimleri, tepsi menüsü (dil değişince yeniden yazılır) ve loglar arayüz diliyle. İşletim sisteminden gelen ham hata metinleri (dosya, ağ) sistemin dilinde kalır. İç tutarlılık `expect` iletileri İngilizce.
+- Öneri gerekçesi Rust'tan anahtar olarak gelir (`advice.*`), dil değişince arayüz yeniden yazar. Sayılar, GB, yüzde, saniye/dakika ve saat `Intl` ile dilin kendi biçiminde; donanım satırı Latin "GB" kalır.
+- İstem dili çeviri yolunu belirler: İngilizcede çeviri atlanır; yerel opus-mt yalnız Türkçede; Cloudflare m2m100 yedeği istem dilini kaynak dil olarak alır; dil modeli yönergesi istem dilinin İngilizce adını söyler ("usually written in German, but it may be in any language").
+- Arapça sağdan sola: `<html dir="rtl">`, CSS mantıksal özellikler (`inset-inline`, `padding-inline`), kayan parçalar (`--dir`), öncelik çiplerinin sürükleme ve ok tuşları ters yönde, anahtar maskesi ve anahtar alanları soldan sağa.
+- Denendi: Rust testleri (dosya tutarlılığı, sistem dili eşleşmesi, geri düşme), Windows `cargo check`, tarayıcı önizlemesinde 8 dilde ayarlar/geliştirici/ilk kurulum sayfaları (taşma ölçüldü, yok), Arapça yön, koyu tema, ayarlardan canlı dil değişimi (`?lang=xx` ile dil denenir).
+- Henüz denenmedi: uygulamada dil değişimi, tepsi menüsünün yeniden yazılması, sistem dilinin gerçekten okunması. Diğer diller için yerel çeviri paketi (opus-mt de/es/ru/ja/zh/ar-en) eklenmedi.
 
 Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Store'a uygun değil), genişlik 520. 1 görsel tam, 2-3 tek sıra, 4 iki sıra. Esc önce görselleri kapatır, sonra gizler.
 

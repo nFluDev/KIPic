@@ -20,6 +20,7 @@ use tauri::AppHandle;
 
 use crate::engine::{self, Local};
 use crate::keys::{self, Provider};
+use crate::i18n::{self, t};
 use crate::net::{fail, Failure, Kind};
 use crate::{cloudflare, gemini, huggingface, openai, settings, translate_service};
 
@@ -87,9 +88,9 @@ async fn nothing_usable(app: &AppHandle) -> Failure {
         keyed |= keys::has_any(p).await;
     }
     if keyed || !locals(app).is_empty() {
-        fail(Kind::Quota, "Bütün anahtarların kotası dolu · yenilenince yeniden denenir")
+        fail(Kind::Quota, t!("error.allQuota"))
     } else {
-        fail(Kind::Setup, "Görsel için bir API anahtarı ya da yerel model gerekli")
+        fail(Kind::Setup, t!("error.setup"))
     }
 }
 
@@ -102,7 +103,7 @@ async fn rewrite(provider: Provider, line: &str, enrich: bool) -> Result<String,
                 Provider::Gemini => gemini::translate(key, line, enrich).await,
                 Provider::Openai => openai::translate(key, line, enrich).await,
                 Provider::Cloudflare => cloudflare::translate(key, line, enrich).await,
-                Provider::Huggingface => Err(fail(Kind::Other, "Hugging Face çevirmez")),
+                Provider::Huggingface => Err(fail(Kind::Other, t!("error.hf.noTranslate"))),
             }
         }
     })
@@ -113,7 +114,7 @@ async fn rewrite(provider: Provider, line: &str, enrich: bool) -> Result<String,
 /// sonra öncelik sırasındaki anahtarlı metin modelleri; hiçbiri yoksa istem olduğu gibi.
 async fn any_translation(app: &AppHandle, line: &str, enrich: bool, local_first: bool) -> String {
     // opus-mt yalnız Türkçeden çevirir.
-    let local = translate_service::available(app) && settings::load(app).lang != "en";
+    let local = translate_service::available(app) && i18n::prompt() == "tr";
     if local_first && local {
         if let Ok(english) = translate_service::translate(app, line).await {
             return english;
@@ -126,7 +127,7 @@ async fn any_translation(app: &AppHandle, line: &str, enrich: bool, local_first:
         }
         match rewrite(p, line, enrich && !local_first).await {
             Ok(english) => return english,
-            Err(e) => eprintln!("{} çeviremedi: {}", p.name(), e.message),
+            Err(e) => eprintln!("{}", t!("log.translateFailed", provider = p.name(), error = e.message)),
         }
     }
     if !local_first && local {
@@ -150,7 +151,7 @@ pub async fn translate(app: AppHandle, prompt: String, enrich: bool) -> Result<T
         return Err(nothing_usable(&app).await);
     };
     // İngilizce yazan kullanıcının istemi çevrilmez; yalnız zenginleştirme açıksa yazılır.
-    if settings::load(&app).lang == "en" {
+    if i18n::prompt() == "en" {
         let english = match source {
             _ if !enrich => line,
             Source::Large | Source::Small => line,
@@ -177,7 +178,7 @@ pub async fn translate(app: AppHandle, prompt: String, enrich: bool) -> Result<T
         Source::Large | Source::Small => any_translation(&app, &line, false, true).await,
     };
     #[cfg(debug_assertions)]
-    eprintln!("Çeviri ({source:?}): {prompt} -> {english}");
+    eprintln!("{}", t!("log.translation", source = format!("{source:?}"), prompt = prompt, english = english));
     Ok(Translation { english, source })
 }
 
@@ -220,12 +221,12 @@ pub async fn generate(app: AppHandle, prompt: String, size: u32, source: Source)
         match generate_one(&app, next, &prompt, size, seed).await {
             Ok(data) => return Ok(Image { data, source: next }),
             Err(e) => {
-                eprintln!("{next:?} üretemedi: {}", e.message);
+                eprintln!("{}", t!("log.generateFailed", source = format!("{next:?}"), error = e.message));
                 first_error.get_or_insert(e);
             }
         }
     }
-    Err(first_error.unwrap_or_else(|| fail(Kind::Other, "Kaynak yok")))
+    Err(first_error.unwrap_or_else(|| fail(Kind::Other, t!("error.noSource"))))
 }
 
 /// Ayarlar sayfası için: motor var mı, indirilebilir mi.
@@ -249,7 +250,7 @@ pub fn engine_state(app: AppHandle) -> EngineState {
 #[serde(rename_all = "camelCase")]
 pub struct SlotState {
     id: String,
-    name: &'static str,
+    name: String,
     paid: bool,
     /// Anahtarı ya da modeli var.
     configured: bool,
@@ -272,7 +273,7 @@ pub async fn sources_state(app: AppHandle) -> SourcesState {
         let state = match slot_provider(&slot) {
             Some(p) => SlotState {
                 id: slot,
-                name: p.name(),
+                name: p.name().to_string(),
                 paid: p.paid(),
                 configured: keys::has_any(p).await,
                 ready: !keys::usable(p).await.is_empty(),
@@ -280,9 +281,9 @@ pub async fn sources_state(app: AppHandle) -> SourcesState {
             None => {
                 let local = locals(&app);
                 let name = match local.first() {
-                    Some(Source::Large) => "Büyük yerel",
-                    Some(_) => "Küçük yerel",
-                    None => "Yerel",
+                    Some(Source::Large) => t!("source.largeTitle"),
+                    Some(_) => t!("source.smallTitle"),
+                    None => t!("source.local"),
                 };
                 SlotState { id: slot, name, paid: false, configured: !local.is_empty(), ready: !local.is_empty() }
             }

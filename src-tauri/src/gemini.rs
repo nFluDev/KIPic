@@ -4,6 +4,7 @@
 
 use serde_json::{json, Value};
 
+use crate::i18n::t;
 use crate::keys::Key;
 use crate::net::{self, fail, network, prompt_text, quota, Failure, Kind, CLIENT};
 
@@ -37,7 +38,7 @@ fn explain(status: u16, body: &Value) -> Failure {
         let none = message.contains("limit: 0");
         if daily || none {
             // Günlük kota gece yarısı Pasifik saatinde (~08:00 UTC) yenilenir.
-            let text = if none { "Gemini görsel üretimi için faturalandırma gerekli" } else { "Gemini günlük kotası doldu" };
+            let text = if none { t!("error.gemini.billing") } else { t!("error.gemini.daily") };
             return quota(text, net::next_utc(8));
         }
         let wait = details
@@ -46,15 +47,15 @@ fn explain(status: u16, body: &Value) -> Failure {
             .and_then(|d| d.trim_end_matches('s').parse::<f64>().ok())
             .map(|s| s.ceil() as u64)
             .unwrap_or(60);
-        return quota("Gemini dakikalık sınırı doldu", net::after(wait.max(5)));
+        return quota(t!("error.gemini.minute"), net::after(wait.max(5)));
     }
     if status == 402 {
-        return quota("Gemini ön ödemeli bakiyesi bitti", net::after(3600));
+        return quota(t!("error.gemini.prepaid"), net::after(3600));
     }
     if matches!(status, 401 | 403) || message.contains("API key not valid") || message.contains("API_KEY_INVALID") {
-        return fail(Kind::Key, "Gemini anahtarı geçersiz");
+        return fail(Kind::Key, t!("error.keyInvalid", provider = "Gemini"));
     }
-    fail(Kind::Other, format!("Gemini hatası {status} {}", net::short(message)).trim_end())
+    fail(Kind::Other, t!("error.provider", provider = "Gemini", status = status, detail = net::short(message)).trim_end())
 }
 
 async fn post(key: &Key, model: &str, body: &Value, image: bool) -> Result<(u16, Value), Failure> {
@@ -73,7 +74,7 @@ async fn post(key: &Key, model: &str, body: &Value, image: bool) -> Result<(u16,
 
 /// Modeller sırayla denenir; tanınmayan model atlanır, diğer hatalar döner.
 async fn call(key: &Key, models: &[&str], body: Value, image: bool) -> Result<Value, Failure> {
-    let mut last = fail(Kind::Other, "Gemini modeli bulunamadı");
+    let mut last = fail(Kind::Other, t!("error.noModel", provider = "Gemini"));
     for model in models {
         let (status, value) = post(key, model, &body, image).await?;
         if (200..300).contains(&status) {
@@ -102,7 +103,7 @@ pub async fn translate(key: Key, line: String, enrich: bool) -> Result<String, F
     });
     let value = call(&key, &TEXT_MODELS, body, false).await?;
     let text: String = parts(&value).iter().filter_map(|p| p["text"].as_str()).collect();
-    prompt_text(Some(&text), PROMPT_LIMIT).ok_or_else(|| fail(Kind::Other, "Gemini çeviri vermedi"))
+    prompt_text(Some(&text), PROMPT_LIMIT).ok_or_else(|| fail(Kind::Other, t!("error.noTranslation", provider = "Gemini")))
 }
 
 /// Tek kare görsel; model istemi kendi de anlar (Türkçe dahil).
@@ -129,9 +130,9 @@ fn image_of(value: &Value) -> Result<String, Failure> {
     let reason = value["candidates"][0]["finishReason"].as_str().or(value["promptFeedback"]["blockReason"].as_str());
     Err(match reason {
         Some(r) if r.contains("SAFETY") || r.contains("PROHIBITED") || r.contains("BLOCK") => {
-            fail(Kind::Other, "İstem Gemini güvenlik filtresine takıldı")
+            fail(Kind::Other, t!("error.blockedBy", provider = "Gemini"))
         }
-        _ => fail(Kind::Other, "Gemini görsel vermedi"),
+        _ => fail(Kind::Other, t!("error.noImage", provider = "Gemini")),
     })
 }
 
@@ -167,7 +168,7 @@ mod tests {
                 { "@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "35s" }] } });
         let f = explain(429, &daily);
         assert_eq!(f.kind, Kind::Quota);
-        assert!(f.message.contains("günlük") && f.until.unwrap() > net::now());
+        assert!(f.message.contains("daily") && f.until.unwrap() > net::now());
         let minute = json!({ "error": { "status": "RESOURCE_EXHAUSTED", "message": "rate",
             "details": [{ "retryDelay": "12.4s" }] } });
         let f = explain(429, &minute);
@@ -184,6 +185,6 @@ mod tests {
             { "inlineData": { "mimeType": "image/jpeg", "data": "/9j/AA" } }] } }] });
         assert_eq!(image_of(&ok).unwrap(), "data:image/jpeg;base64,/9j/AA");
         let blocked = json!({ "candidates": [{ "finishReason": "IMAGE_SAFETY" }] });
-        assert!(image_of(&blocked).unwrap_err().message.contains("güvenlik"));
+        assert!(image_of(&blocked).unwrap_err().message.contains("safety"));
     }
 }

@@ -2,6 +2,7 @@
 
 Kısayolla açılan küçük panel: metin → 1-4 görsel → tıkla, sohbet kutusuna fotoğraf olarak yapıştır (Enter'a basma).
 Kullanıcıyla Türkçe konuş. Kararlar ve aşamalar: docs/PLAN.md. Model dosyaları: docs/MODELLER.md.
+Görünen her metin `locales/*.json`'da (arayüz `t()`, Rust `t!`); yeni metin eklerken 8 dosyanın hepsine yaz, `cargo test i18n` denetler.
 
 ## Komutlar
 - `npm run app` geliştirme; `npm run build` arayüz + tip kontrolü

@@ -3,6 +3,7 @@ import "./styles.css";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { currentMonitor, getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
+import { clockTime, codes, duration, gigabytes, match, nameOf, percent as percentOf, setLang, t, translatePage } from "./i18n";
 
 type Settings = {
   theme: "auto" | "light" | "dark";
@@ -14,7 +15,10 @@ type Settings = {
   closeOnBlur: boolean;
   tray: boolean;
   order: string[];
-  lang: "tr" | "en";
+  /** Arayüz dili; boşsa sistem dili. */
+  ui: string;
+  /** İstem dili; boşsa arayüz diliyle aynı. */
+  lang: string;
   onboarded: boolean;
   login: boolean;
 };
@@ -39,11 +43,19 @@ const defaults: Settings = {
   theme: "auto", count: 1, shortcut: "Super+Shift+P", resolution: 512,
   keep: 5, enrich: true, closeOnBlur: false, tray: true,
   order: ["gemini", "openai", "cloudflare", "huggingface", "local"],
-  lang: "tr", onboarded: false, login: false,
+  ui: "", lang: "", onboarded: false, login: false,
 };
 const settings: Settings = isTauri()
   ? await invoke<Settings>("get_settings")
   : { ...defaults, ...JSON.parse(localStorage.getItem("settings") ?? "{}") };
+
+// Dil seçilmemişse sistemin desteklenen ilk dili, o da yoksa İngilizce.
+// Önizlemede `?lang=ar` ile dil denenir.
+const systemLang = isTauri() ? await invoke<string>("system_language") : match(navigator.languages);
+const previewLang = new URLSearchParams(location.search).get("lang");
+if (previewLang && !isTauri()) settings.ui = previewLang;
+const uiLang = () => (codes.includes(settings.ui) ? settings.ui : systemLang);
+setLang(uiLang());
 
 async function save() {
   if (!isTauri()) {
@@ -54,7 +66,7 @@ async function save() {
     await invoke("save_settings", { settings });
     return true;
   } catch (e) {
-    say(`Ayar kaydedilemedi: ${e}`, 3200);
+    say(t("prefs.saveFailed", { error: String(e) }), 3200);
     return false;
   }
 }
@@ -190,7 +202,8 @@ function pickCount(n: number) {
 counts.forEach((b, i) => {
   b.addEventListener("click", () => { pickCount(i + 1); void save(); });
   b.addEventListener("keydown", (e) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const rtl = document.documentElement.dir === "rtl" ? -1 : 1;
+    const step = e.key === "ArrowRight" ? rtl : e.key === "ArrowLeft" ? -rtl : 0;
     if (!step) return;
     e.preventDefault();
     const next = counts[(i + step + 4) % 4];
@@ -209,12 +222,27 @@ const field = <T extends HTMLInputElement | HTMLSelectElement>(name: string) => 
 const options = (name: string, list: [number, string][]) =>
   field<HTMLSelectElement>(name).append(...list.map(([value, label]) => new Option(label, String(value))));
 options("resolution", [64, 128, 256, 360, 480, 512, 720, 960, 1024].map((p) => [p, `${p}p`]));
-options("keep", [
-  [0, "Anında sil"], [5, "5 sn"], [10, "10 sn"], [15, "15 sn"], [20, "20 sn"], [30, "30 sn"],
-  [45, "45 sn"], [60, "60 sn"], [180, "3 dk"], [300, "5 dk"], [600, "10 dk"], [-1, "Sonsuz"],
-]);
+const keepChoices = [0, 5, 10, 15, 20, 30, 45, 60, 180, 300, 600, -1];
+// Dile bağlı seçenekler: dil değişince yeniden yazılır.
+function fillChoices() {
+  const keep = field<HTMLSelectElement>("keep");
+  keep.replaceChildren();
+  options("keep", keepChoices.map((s) => [s, s === 0 ? t("prefs.keepNever") : s < 0 ? t("prefs.keepForever") : duration(s)]));
+  const languages = codes.map((code) => new Option(nameOf(code), code));
+  for (const select of [field<HTMLSelectElement>("ui"), welcome.elements.namedItem("ui") as HTMLSelectElement]) {
+    select.replaceChildren(...languages.map((o) => o.cloneNode(true) as HTMLOptionElement));
+  }
+  field<HTMLSelectElement>("ui").prepend(new Option(t("prefs.uiSystem", { name: nameOf(systemLang) }), ""));
+  field<HTMLSelectElement>("lang").replaceChildren(
+    new Option(t("prefs.langSame", { name: nameOf(uiLang()) }), ""),
+    ...languages.map((o) => o.cloneNode(true) as HTMLOptionElement),
+  );
+}
 
 const mac = navigator.userAgent.includes("Mac");
+const trayLabel = $("trayLabel");
+trayLabel.dataset.i18n = mac ? "prefs.trayMac" : "prefs.trayWin";
+trayLabel.textContent = t(trayLabel.dataset.i18n);
 const shortcutButton = $<HTMLButtonElement>("shortcut");
 function shortcutLabel(shortcut: string) {
   const names: Record<string, string> = mac
@@ -230,10 +258,12 @@ function shortcutLabel(shortcut: string) {
 }
 
 function fillSettings() {
+  fillChoices();
+  field("ui").value = codes.includes(settings.ui) ? settings.ui : "";
   field("theme").value = settings.theme;
   field("resolution").value = String(settings.resolution);
   field("keep").value = String(settings.keep);
-  field("lang").value = settings.lang;
+  field("lang").value = codes.includes(settings.lang) ? settings.lang : "";
   for (const name of ["enrich", "closeOnBlur", "tray", "login"] as const) field<HTMLInputElement>(name).checked = settings[name];
   shortcutButton.textContent = shortcutLabel(settings.shortcut);
 }
@@ -243,7 +273,9 @@ prefs.addEventListener("change", async () => {
   settings.theme = field("theme").value as Settings["theme"];
   settings.resolution = Number(field("resolution").value);
   settings.keep = Number(field("keep").value);
-  settings.lang = field("lang").value as Settings["lang"];
+  settings.lang = field("lang").value;
+  const languageChanged = settings.ui !== field("ui").value;
+  settings.ui = field("ui").value;
   for (const name of ["enrich", "closeOnBlur", "tray", "login"] as const) settings[name] = field<HTMLInputElement>(name).checked;
   applyTheme();
   // Sistemle başlatma reddedilirse anahtar eski yerine döner.
@@ -251,6 +283,7 @@ prefs.addEventListener("change", async () => {
     Object.assign(settings, await invoke<Settings>("get_settings"));
     fillSettings();
   }
+  if (languageChanged) relabel();
 });
 
 function openSettings() {
@@ -264,8 +297,7 @@ function openSettings() {
 type ModelStatus = { id: string; size: number; installed: boolean; downloading: boolean; done: number };
 const modelRows = [...prefs.querySelectorAll<HTMLElement>("[data-model]")];
 const models = new Map<string, ModelStatus>();
-const gb = (bytes: number) => `${(bytes / 1e9).toLocaleString("tr-TR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`;
-const percent = (m: ModelStatus) => Math.floor((m.done / m.size) * 100);
+const percent = (m: ModelStatus) => percentOf(Math.floor((m.done / m.size) * 100) / 100);
 let engine = { ready: true, downloadable: false };
 
 function drawModel(id: string) {
@@ -275,14 +307,14 @@ function drawModel(id: string) {
   const state = button.dataset.state === "confirm" && m.installed ? "confirm"
     : m.downloading ? "downloading" : m.installed ? "installed" : "absent";
   button.dataset.state = state;
-  button.style.setProperty("--p", m.downloading || (!m.installed && m.done) ? `${percent(m)}%` : "0%");
+  button.style.setProperty("--p", m.downloading || (!m.installed && m.done) ? `${Math.floor((m.done / m.size) * 100)}%` : "0%");
   button.textContent = {
-    confirm: "Silinsin mi?",
-    downloading: `%${percent(m)} · Durdur`,
-    installed: "Sil",
-    absent: m.done ? `Sürdür · %${percent(m)}` : `İndir · ${gb(m.size)}`,
+    confirm: t("model.confirm"),
+    downloading: t("model.stop", { percent: percent(m) }),
+    installed: t("model.delete"),
+    absent: m.done ? t("model.resume", { percent: percent(m) }) : t("model.download", { size: gigabytes(m.size) }),
   }[state];
-  button.title = state === "installed" ? `${gb(m.size)} · diskten siler` : "";
+  button.title = state === "installed" ? t("model.deleteHint", { size: gigabytes(m.size) }) : "";
 }
 
 // Tarayıcı önizlemesinde örnek durum: düzen uygulamasız da görülebilsin.
@@ -311,10 +343,10 @@ async function download(id: string) {
     await invoke("download_model", { id });
     await refreshModels();
     void refreshSources();
-    say(id === "tr" || engine.ready ? "Model hazır" : "Model hazır · yerel motor bu Mac'te yok", 3200);
+    say(id === "tr" || engine.ready ? t("model.ready") : t("model.readyNoEngine"), 3200);
   } catch (e) {
     await refreshModels();
-    if (String(e) !== "cancelled") say(`İndirilemedi: ${e}`, 4200);
+    if (String(e) !== "cancelled") say(t("model.downloadFailed", { error: String(e) }), 4200);
   }
 }
 
@@ -339,9 +371,9 @@ modelRows.forEach((row) => {
     button.dataset.state = "";
     try {
       await invoke("delete_model", { id });
-      say("Model silindi");
+      say(t("model.deleted"));
     } catch (e) {
-      say(`Silinemedi: ${e}`, 3200);
+      say(t("model.deleteFailed", { error: String(e) }), 3200);
     }
     await refreshModels();
     void refreshSources();
@@ -368,7 +400,7 @@ function stopRecording() {
 shortcutButton.addEventListener("click", () => {
   if (recording) return stopRecording();
   recording = true;
-  shortcutButton.textContent = "Tuşlara bas…";
+  shortcutButton.textContent = t("prefs.shortcutRecording");
   if (isTauri()) void invoke("pause_shortcut", { paused: true });
 });
 shortcutButton.addEventListener("blur", stopRecording);
@@ -431,7 +463,7 @@ function pngOf(img: HTMLImageElement) {
       await img.decode();
       const canvas = canvasOf(img, img.naturalWidth, img.naturalHeight);
       const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
-      if (!blob) throw new Error("PNG oluşturulamadı");
+      if (!blob) throw new Error(t("shot.pngFailed"));
       return new Uint8Array(await blob.arrayBuffer());
     })();
     pngs.set(img, png);
@@ -475,7 +507,7 @@ function clear() {
   if (sheet === prefs) closeSheet(true);
   hush();
   text.value = "";
-  text.placeholder = "Görseli anlat";
+  text.placeholder = t("panel.prompt");
   shown = 0;
   grid.replaceChildren();
   autosize(true);
@@ -515,12 +547,12 @@ const stamp = () => {
 let busy = false;
 async function act(run: () => Promise<void>, failed: string) {
   if (busy) return;
-  if (!isTauri()) return say("Yalnız uygulamada çalışır");
+  if (!isTauri()) return say(t("panel.appOnly"));
   busy = true;
   try {
     await run();
   } catch (e) {
-    say(`${failed}: ${e}`, 3200);
+    say(t(failed, { error: String(e) }), 3200);
   } finally {
     busy = false;
   }
@@ -531,21 +563,21 @@ const pasteShot = (img: HTMLImageElement) =>
   act(async () => {
     await invoke("copy_image", await pngOf(img));
     if (!(await invoke<boolean>("can_paste")))
-      return say("Görsel panoda · otomatik yapıştırma için Erişilebilirlik izni ver", 4200);
+      return say(t("shot.needAccess"), 4200);
     await leave(() => invoke("paste").catch((e) => (text.placeholder = String(e))));
-  }, "Yapıştırılamadı");
+  }, "shot.pasteFailed");
 
 const copyShot = (img: HTMLImageElement) =>
   act(async () => {
     await invoke("copy_image", await pngOf(img));
-    say("Panoya kopyalandı");
-  }, "Kopyalanamadı");
+    say(t("shot.copied"));
+  }, "shot.copyFailed");
 
 const saveShot = (img: HTMLImageElement, i: number) =>
   act(async () => {
     const name = await invoke<string>("save_image", await pngOf(img), { headers: { "x-name": `KIPic-${stamp()}-${i + 1}` } });
-    say(`İndirilenler'e kaydedildi · ${name}`, 2600);
-  }, "İndirilemedi");
+    say(t("shot.saved", { name }), 2600);
+  }, "shot.saveFailed");
 
 function card(src: string, prompt: string, english: string, source: Source) {
   const el = document.createElement("div");
@@ -553,16 +585,18 @@ function card(src: string, prompt: string, english: string, source: Source) {
   el.innerHTML = `
     <button class="paste"><img draggable="false"></button>
     <div class="tools">
-      <button class="copy" aria-label="Kopyala" title="Kopyala">${copyIcon}</button>
-      <button class="download" aria-label="İndir" title="İndir">${downloadIcon}</button>
+      <button class="copy" data-i18n-label="shot.copy" data-i18n-title="shot.copy">${copyIcon}</button>
+      <button class="download" data-i18n-label="shot.download" data-i18n-title="shot.download">${downloadIcon}</button>
     </div>`;
   const img = el.querySelector("img")!;
   img.alt = prompt;
   img.src = src;
   const paste = el.querySelector<HTMLButtonElement>(".paste")!;
-  paste.setAttribute("aria-label", "Görseli sohbete yapıştır");
-  // İpucunda kaynak ve modele giden İngilizce istem görünür.
-  paste.title = `Yapıştır · ${sourceNames[source]} · ${english}`;
+  paste.dataset.i18nLabel = "shot.paste";
+  paste.dataset.source = source;
+  paste.dataset.english = english;
+  titleShot(paste);
+  translatePage(el);
   const position = () => [...grid.children].indexOf(el);
   paste.addEventListener("click", () => pasteShot(img));
   el.querySelector(".copy")!.addEventListener("click", () => copyShot(img));
@@ -574,10 +608,12 @@ function card(src: string, prompt: string, english: string, source: Source) {
 
 type Failure = { kind: "key" | "quota" | "network" | "setup" | "other"; message: string };
 type Source = "gemini" | "openai" | "cloudflare" | "huggingface" | "large" | "small";
-const sourceNames: Record<Source, string> = {
-  gemini: "Gemini", openai: "OpenAI", cloudflare: "Cloudflare", huggingface: "Hugging Face",
-  large: "büyük yerel", small: "küçük yerel",
-};
+const brands: Record<string, string> = { gemini: "Gemini", openai: "OpenAI", cloudflare: "Cloudflare", huggingface: "Hugging Face" };
+const sourceName = (source: Source) => brands[source] ?? t(`source.${source}`);
+// İpucunda kaynak ve modele giden İngilizce istem görünür.
+function titleShot(paste: HTMLElement) {
+  paste.title = t("shot.pasteHint", { source: sourceName(paste.dataset.source as Source), prompt: paste.dataset.english ?? "" });
+}
 const failure = (e: unknown): Failure =>
   typeof e === "object" && e !== null && "kind" in e ? (e as Failure) : { kind: "other", message: String(e) };
 
@@ -587,7 +623,7 @@ function shake() {
   void form.offsetWidth; // animasyonu baştan başlat
   form.classList.add("shake");
 }
-function needSetup(message = "Görsel için bir API anahtarı ya da yerel model gerekli") {
+function needSetup(message = t("error.setup")) {
   shake();
   if (sheet !== prefs && sheet !== dev) openSettings();
   say(message, 4200);
@@ -665,7 +701,7 @@ function previewSources() {
     if (id === "local") {
       const large = sampleModels.find((m) => m.id === "large")!.installed;
       const small = sampleModels.find((m) => m.id === "small")!.installed;
-      return { id, name: large ? "Büyük yerel" : small ? "Küçük yerel" : "Yerel", paid: false, configured: large || small, ready: large || small };
+      return { id, name: t(large ? "source.largeTitle" : small ? "source.smallTitle" : "source.local"), paid: false, configured: large || small, ready: large || small };
     }
     const p = sampleProviders.find((p) => p.id === id)!;
     return { id, name: p.name, paid: p.paid, configured: p.keys.length > 0, ready: p.keys.some((k) => !k.paused) };
@@ -691,8 +727,7 @@ function drawOrder() {
     chip.classList.toggle("paused", slot.configured && !slot.ready);
     chip.textContent = slot.name;
     if (slot.paid) chip.append(paidMark());
-    chip.title = !slot.configured ? `${slot.name} · anahtar ya da model yok, atlanır`
-      : slot.ready ? `${slot.name} · hazır` : `${slot.name} · kota dolu, sıradakine geçilir`;
+    chip.title = t(!slot.configured ? "source.missing" : slot.ready ? "source.ready" : "source.paused", { name: slot.name });
     return chip;
   }));
 }
@@ -701,7 +736,7 @@ function paidMark() {
   const b = document.createElement("b");
   b.className = "paid";
   b.textContent = "$";
-  b.title = "Ücretli";
+  b.title = t("source.paid");
   return b;
 }
 
@@ -749,13 +784,15 @@ orderList.addEventListener("pointerdown", (e) => {
     const max = min + orderList.clientWidth - width;
     const left = Math.max(min, Math.min(max, m.clientX - grab));
     const center = left + width / 2;
-    // Komşunun ortası geçilince yer değişir.
+    // Komşunun ortası geçilince yer değişir; sağdan sola dillerde sıradaki soldadır.
     const mid = (c: HTMLElement) => listLeft() + c.offsetLeft + c.offsetWidth / 2;
+    const rtl = document.documentElement.dir === "rtl";
+    const beyond = (c: HTMLElement) => (rtl ? center < mid(c) : center > mid(c));
     for (;;) {
       const next = chip.nextElementSibling as HTMLElement | null;
       const prev = chip.previousElementSibling as HTMLElement | null;
-      if (next && center > mid(next)) reorder(() => next.after(chip), chip);
-      else if (prev && center < mid(prev)) reorder(() => prev.before(chip), chip);
+      if (next && beyond(next)) reorder(() => next.after(chip), chip);
+      else if (prev && !beyond(prev)) reorder(() => prev.before(chip), chip);
       else break;
     }
     chip.style.translate = `${left - (listLeft() + chip.offsetLeft)}px 0`;
@@ -776,7 +813,9 @@ orderList.addEventListener("pointerdown", (e) => {
 });
 orderList.addEventListener("keydown", (e) => {
   const chip = (e.target as Element).closest<HTMLElement>(".src");
-  const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+  const forward = document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight";
+  const backward = forward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft";
+  const step = e.key === forward ? 1 : e.key === backward ? -1 : 0;
   if (!chip || !step) return;
   e.preventDefault();
   const sibling = (step > 0 ? chip.nextElementSibling : chip.previousElementSibling) as HTMLElement | null;
@@ -794,8 +833,8 @@ let resume = false; // anahtar üretim sırasında istendiyse, eklenince üretim
 
 const clock = (until: number) => {
   const d = new Date(until * 1000);
-  const time = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  return d.toDateString() === new Date().toDateString() ? time : `yarın ${time}`;
+  const time = clockTime(d);
+  return d.toDateString() === new Date().toDateString() ? time : t("keys.tomorrow", { time });
 };
 
 function keyRow(provider: string, key: KeyView) {
@@ -806,14 +845,14 @@ function keyRow(provider: string, key: KeyView) {
   mask.textContent = key.account ? `${key.account.slice(0, 6)}… · •••• ${key.tail}` : `•••• ${key.tail}`;
   const state = document.createElement("span");
   state.className = "state";
-  if (key.paused === "quota" && key.until) state.textContent = `kota doldu · ${clock(key.until)}`;
-  else if (key.paused === "invalid") state.textContent = "geçersiz";
+  if (key.paused === "quota" && key.until) state.textContent = t("keys.quota", { time: clock(key.until) });
+  else if (key.paused === "invalid") state.textContent = t("keys.invalid");
   state.dataset.paused = key.paused ?? "";
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "remove";
-  remove.setAttribute("aria-label", `•••• ${key.tail} anahtarını sil`);
-  remove.innerHTML = `<span>Silinsin mi?</span>${icon("M6 12h12")}`;
+  remove.setAttribute("aria-label", t("keys.remove", { tail: key.tail }));
+  remove.innerHTML = `<span>${t("keys.confirm")}</span>${icon("M6 12h12")}`;
   remove.addEventListener("click", () => void removeKey(provider, key.id, remove));
   li.append(mask, state, remove);
   return li;
@@ -826,22 +865,24 @@ function providerBlock(p: ProviderView) {
   el.innerHTML = `
     <div class="prov-head">
       <span class="prov-name"></span>
-      <button type="button" class="link where">Nereden alırım?</button>
-      <button type="button" class="add" title="Anahtar ekle">${plusIcon}</button>
+      <button type="button" class="link where" data-i18n="keys.where"></button>
+      <button type="button" class="add" data-i18n-title="keys.add">${plusIcon}</button>
     </div>
     <ul class="key-list"></ul>
     <div class="new-key" hidden>
-      ${p.id === "cloudflare" ? `<input name="account" placeholder="Hesap kimliği" aria-label="Cloudflare hesap kimliği" autocomplete="off" autocapitalize="off" spellcheck="false">` : ""}
-      <input name="token" type="password" placeholder="API anahtarı" aria-label="${p.name} API anahtarı" autocomplete="off">
-      <button type="button" class="save">Ekle</button>
+      ${p.id === "cloudflare" ? `<input name="account" dir="ltr" data-i18n-placeholder="keys.account" data-i18n-label="keys.accountLabel" autocomplete="off" autocapitalize="off" spellcheck="false">` : ""}
+      <input name="token" type="password" dir="ltr" data-i18n-placeholder="keys.token" autocomplete="off">
+      <button type="button" class="save" data-i18n="keys.save"></button>
     </div>`;
+  translatePage(el);
+  el.querySelector("[name=token]")!.setAttribute("aria-label", t("keys.tokenLabel", { name: p.name }));
   const name = el.querySelector(".prov-name")!;
   name.textContent = p.name;
   if (p.paid) name.append(paidMark());
   const warn = Object.assign(document.createElement("i"), { className: "warn", textContent: "!" });
-  warn.title = "Görsel için bir API anahtarı ya da yerel model gerekli";
+  warn.title = t("error.setup");
   name.append(warn);
-  el.querySelector(".add")!.setAttribute("aria-label", `${p.name} anahtarı ekle`);
+  el.querySelector(".add")!.setAttribute("aria-label", t("keys.addFor", { name: p.name }));
   el.querySelector(".key-list")!.append(...p.keys.map((k) => keyRow(p.id, k)));
   const row = el.querySelector<HTMLElement>(".new-key")!;
   el.querySelector(".add")!.addEventListener("click", () => toggleNewKey(row));
@@ -894,7 +935,7 @@ async function addKey(provider: string, row: HTMLElement) {
   const token = row.querySelector<HTMLInputElement>("[name=token]")!;
   const account = row.querySelector<HTMLInputElement>("[name=account]");
   button.disabled = true;
-  button.textContent = "Sınanıyor…";
+  button.textContent = t("keys.testing");
   try {
     const view = isTauri()
       ? await invoke<ProviderView>("key_add", { provider, token: token.value, account: account?.value ?? null })
@@ -908,7 +949,7 @@ async function addKey(provider: string, row: HTMLElement) {
     row.querySelectorAll("input").forEach((i) => (i.value = ""));
     await refreshSources();
     const again = resume && text.value.trim();
-    say("Anahtar eklendi");
+    say(t("keys.added"));
     if (again) {
       closeSheet();
       void generate(again);
@@ -918,7 +959,7 @@ async function addKey(provider: string, row: HTMLElement) {
     token.focus();
   } finally {
     button.disabled = false;
-    button.textContent = "Ekle";
+    button.textContent = t("keys.save");
   }
 }
 
@@ -944,7 +985,7 @@ async function removeKey(provider: string, id: string, button: HTMLButtonElement
     drawProvider(view);
     fit(stageHeight());
     await refreshSources();
-    say("Anahtar silindi");
+    say(t("keys.removed"));
   } catch (e) {
     say(failure(e).message, 4200);
   }
@@ -962,48 +1003,50 @@ const sampleScan: Scan = {
   hardware: { os: "macos", appleSilicon: false, cpu: "Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", ramGb: 16,
     gpus: [{ name: "AMD Radeon RX 580", vendor: "amd", vramGb: 8 }] },
   advice: { order: ["cloudflare", "gemini", "openai", "huggingface", "local"], primary: "cloudflare", backup: "small",
-    reason: "Intel Mac'te yerel üretim işlemcide ve yavaş: Cloudflare'in ücretsiz katmanı önce." },
+    reason: "advice.intelMac" },
 };
 
 let scan: Promise<Scan> | null = null;
 const scanned = () => (scan ??= isTauri() ? invoke<Scan>("scan_hardware") : wait(900).then(() => sampleScan));
 
-const langGroup = $("lang");
-const langs = [...langGroup.querySelectorAll<HTMLButtonElement>("button")];
-let welcomeLang: Settings["lang"] = settings.lang;
-function pickLang(lang: Settings["lang"]) {
-  welcomeLang = lang;
-  const at = langs.findIndex((b) => b.dataset.value === lang);
-  langGroup.style.setProperty("--at", String(at));
-  langs.forEach((b, i) => {
-    b.setAttribute("aria-checked", String(i === at));
-    b.tabIndex = i === at ? 0 : -1;
-  });
-}
-langs.forEach((b, i) => {
-  b.addEventListener("click", () => pickLang(b.dataset.value as Settings["lang"]));
-  b.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    e.preventDefault();
-    const next = langs[(i + 1) % langs.length];
-    next.focus();
-    next.click();
-  });
+const welcomeLanguage = welcome.elements.namedItem("ui") as HTMLSelectElement;
+// Dil seçilince arayüz hemen o dile geçer; istem dili arayüzü izler.
+welcomeLanguage.addEventListener("change", () => {
+  settings.ui = welcomeLanguage.value;
+  settings.lang = "";
+  void save().then(relabel);
 });
 
 const machineLine = (hw: Hardware) => {
   const cpu = hw.cpu.replace(/\((R|TM)\)/gi, "").replace(/\s+CPU\b|\s*@.*$/gi, "").replace(/\s+/g, " ").trim();
+  // Donanım adları Latin harfli; birim de öyle kalır ki sağdan sola dillerde satır karışmasın.
+  const gb = (n: number) => `${Math.round(n)} GB`;
   // Apple Silicon'da işlemci ve ekran kartı aynı çip.
   const gpus = hw.gpus.filter((g) => !(hw.appleSilicon && cpu.includes(g.name)) && g.name !== cpu)
-    .map((g) => (g.vramGb ? `${g.name} ${Math.round(g.vramGb)} GB` : g.name));
-  const ram = hw.ramGb ? `${Math.round(hw.ramGb)} GB RAM` : "";
+    .map((g) => (g.vramGb ? `${g.name} ${gb(g.vramGb)}` : g.name));
+  const ram = hw.ramGb ? `${gb(hw.ramGb)} RAM` : "";
   return [cpu, ...gpus, ram].filter(Boolean).join(" · ");
 };
-const choiceNames: Record<string, string> = { cloudflare: "Cloudflare", large: "büyük yerel model", small: "küçük yerel model" };
+const choiceName = (id: string) => t(`welcome.${id}`);
 
 let advice: Advice | null = null;
+let hardware: Hardware | null = null;
+function drawAdvice() {
+  if (!advice) return;
+  const machine = $("machine");
+  machine.textContent = hardware ? machineLine(hardware) : t("welcome.scanFailed");
+  machine.title = machine.textContent;
+  const adviceBox = $("advice");
+  const primary = Object.assign(document.createElement("b"), { textContent: choiceName(advice.primary) });
+  adviceBox.replaceChildren(primary);
+  if (advice.backup) adviceBox.append(` › ${choiceName(advice.backup)}`);
+  adviceBox.title = adviceBox.textContent ?? "";
+  $("why").textContent = advice.reason ? t(advice.reason) : "";
+}
+
 async function openWelcome() {
-  pickLang(settings.lang);
+  fillChoices();
+  welcomeLanguage.value = uiLang();
   const login = welcome.elements.namedItem("login") as HTMLInputElement;
   // İlk açılışta açık önerilir; sonradan açılınca mevcut durum gösterilir.
   login.checked = settings.onboarded ? settings.login : true;
@@ -1012,30 +1055,17 @@ async function openWelcome() {
   apply.focus();
   const result = await scanned().catch(() => null);
   if (sheet !== welcome) return;
-  const machine = $("machine");
-  const adviceBox = $("advice");
-  if (!result) {
-    machine.textContent = "taranamadı";
-    advice = { ...sampleScan.advice, reason: "" };
-  } else {
-    advice = result.advice;
-    machine.textContent = machineLine(result.hardware);
-    machine.title = machine.textContent;
-  }
-  const primary = Object.assign(document.createElement("b"), { textContent: choiceNames[advice.primary] ?? advice.primary });
-  adviceBox.replaceChildren(primary);
-  if (advice.backup) adviceBox.append(` › ${choiceNames[advice.backup] ?? advice.backup}`);
-  adviceBox.title = adviceBox.textContent ?? "";
-  $("why").textContent = advice.reason;
+  hardware = result?.hardware ?? null;
+  advice = result?.advice ?? { ...sampleScan.advice, reason: "" };
+  drawAdvice();
   apply.disabled = false;
   fit(stageHeight());
 }
 
-// Kur: dil, öncelik ve sistemle başlatma uygulanır; önerilen kaynak kurulu değilse
-// kurulacağı yer açılır (anahtar alanı ya da model indirme).
+// Kur: öncelik ve sistemle başlatma uygulanır (dil seçilince zaten uygulandı); önerilen
+// kaynak kurulu değilse kurulacağı yer açılır (anahtar alanı ya da model indirme).
 $("apply").addEventListener("click", async () => {
   if (!advice) return;
-  settings.lang = welcomeLang;
   settings.order = advice.order;
   settings.login = (welcome.elements.namedItem("login") as HTMLInputElement).checked;
   settings.onboarded = true;
@@ -1046,13 +1076,13 @@ $("apply").addEventListener("click", async () => {
     : models.get(advice.primary)?.installed === true;
   if (ready) {
     closeSheet();
-    return say(`Hazır · önce ${choiceNames[advice.primary]}`, 2600);
+    return say(t("welcome.ready", { source: choiceName(advice.primary) }), 2600);
   }
   if (advice.primary === "cloudflare") {
     await openDev();
     const row = providersBox.querySelector<HTMLElement>('[data-provider="cloudflare"] .new-key');
     if (row) toggleNewKey(row, true);
-    return say("Cloudflare anahtarını ekle · ücretsiz", 3200);
+    return say(t("welcome.addCloudflare"), 3200);
   }
   openSettings();
   await refreshModels();
@@ -1061,11 +1091,24 @@ $("apply").addEventListener("click", async () => {
 
 // Sonra: yalnız dil seçimi kalır; öncelik ve sistemle başlatma değişmez.
 $("later").addEventListener("click", () => {
-  settings.lang = welcomeLang;
   settings.onboarded = true;
   void save();
   closeSheet();
 });
+
+// ---- Dil değişimi: sabit metinler, seçenekler ve çizilmiş parçalar yeniden yazılır ----
+
+function relabel() {
+  setLang(uiLang());
+  fillSettings();
+  welcomeLanguage.value = uiLang();
+  modelRows.forEach((row) => drawModel(row.dataset.model!));
+  grid.querySelectorAll<HTMLElement>(".paste").forEach(titleShot);
+  if (providers.length) providersBox.replaceChildren(...providers.map(providerBlock));
+  drawAdvice();
+  void refreshSources();
+  fit(stageHeight());
+}
 
 // ---- Panel ----
 
@@ -1078,7 +1121,7 @@ form.addEventListener("submit", (e) => {
     return text.focus();
   }
   if (!sources.configured) return needSetup();
-  if (!isTauri()) return say("Yalnız uygulamada çalışır");
+  if (!isTauri()) return say(t("panel.appOnly"));
   closeSheet();
   void generate(prompt);
 });

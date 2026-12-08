@@ -1,3 +1,4 @@
+mod i18n;
 mod cloudflare;
 mod engine;
 mod gemini;
@@ -14,6 +15,7 @@ mod shortcut;
 mod sources;
 mod translate_service;
 
+use i18n::t;
 use settings::Settings;
 use std::{fs, path::PathBuf};
 use tauri::{
@@ -43,13 +45,13 @@ fn set_login(app: &AppHandle, on: bool) -> Result<(), String> {
         return Ok(());
     }
     let done = if on { launch.enable() } else { launch.disable() };
-    done.map_err(|e| format!("Sistemle başlatma ayarlanamadı: {e}"))
+    done.map_err(|e| t!("error.login", error = e))
 }
 
 #[tauri::command]
 fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     if !shortcut::is_allowed(&settings.shortcut) {
-        return Err("Kısayolda Ctrl, Shift veya Cmd/Win olmalı.".into());
+        return Err(t!("error.shortcut"));
     }
     let old = settings::load(&app).shortcut;
     if old != settings.shortcut {
@@ -61,7 +63,21 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     }
     set_login(&app, settings.login)?;
     show_tray(&app, settings.tray);
-    settings::store(&app, &settings)
+    settings::store(&app, &settings)?;
+    i18n::apply(&settings);
+    label_tray(&app);
+    Ok(())
+}
+
+/// Tepsi menüsünün öğeleri; dil değişince yeniden yazılır.
+struct TrayItems([(MenuItem<tauri::Wry>, &'static str); 3]);
+
+fn label_tray(app: &AppHandle) {
+    if let Some(items) = app.try_state::<TrayItems>() {
+        for (item, key) in &items.0 {
+            let _ = item.set_text(i18n::text(key));
+        }
+    }
 }
 
 fn show_tray(app: &AppHandle, visible: bool) {
@@ -82,6 +98,12 @@ fn pause_shortcut(app: AppHandle, paused: bool) {
     };
 }
 
+/// Ayarda dil seçilmemişse kullanılacak sistem dili.
+#[tauri::command]
+fn system_language() -> &'static str {
+    i18n::system()
+}
+
 #[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
@@ -91,7 +113,7 @@ fn quit(app: AppHandle) {
 fn png_body(request: &Request<'_>) -> Result<Vec<u8>, String> {
     match request.body() {
         InvokeBody::Raw(bytes) if bytes.starts_with(b"\x89PNG") => Ok(bytes.clone()),
-        _ => Err("PNG bekleniyordu".into()),
+        _ => Err(t!("error.png")),
     }
 }
 
@@ -205,10 +227,11 @@ fn toggle(app: &AppHandle) {
 }
 
 fn tray(app: &tauri::App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "KIPic'i aç", true, None::<&str>)?;
-    let prefs = MenuItem::with_id(app, "settings", "Ayarlar…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", t!("tray.open"), true, None::<&str>)?;
+    let prefs = MenuItem::with_id(app, "settings", t!("tray.settings"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", t!("tray.quit"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &prefs, &PredefinedMenuItem::separator(app)?, &quit])?;
+    app.manage(TrayItems([(open, "tray.open"), (prefs, "tray.settings"), (quit, "tray.quit")]));
     let builder = TrayIconBuilder::with_id("main");
     // macOS: menü çubuğuna uyan tek renkli şablon; Windows: renkli uygulama simgesi.
     #[cfg(target_os = "macos")]
@@ -256,13 +279,14 @@ pub fn run() {
             // Dock simgesi yok; uygulama menü çubuğunda yaşar.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            let saved = settings::load(app.handle());
+            i18n::apply(&saved);
             keys::init(app.handle());
             tray(app)?;
-            let saved = settings::load(app.handle());
             show_tray(app.handle(), saved.tray);
             let shortcut = saved.shortcut.clone();
             if let Err(e) = app.global_shortcut().register(shortcut.as_str()) {
-                eprintln!("Kısayol kaydedilemedi ({shortcut}): {e}");
+                eprintln!("{}", t!("log.shortcut", shortcut = shortcut, error = e));
             }
             // Sistemle açılışta menü çubuğunda bekler; ilk açılış sayfası görülmediyse görünür.
             let autostarted = std::env::args().any(|a| a == AUTOSTART_FLAG);
@@ -290,6 +314,7 @@ pub fn run() {
             save_image,
             hide_panel,
             pause_shortcut,
+            system_language,
             quit,
             sources::translate,
             sources::generate,
@@ -306,7 +331,7 @@ pub fn run() {
             keys::open_key_page
         ])
         .build(tauri::generate_context!())
-        .expect("KIPic başlatılamadı")
+        .unwrap_or_else(|e| panic!("{}: {e}", t!("error.start")))
         .run(|_app, event| match event {
             // Yerel motor sunucusu uygulamayla birlikte kapanır.
             tauri::RunEvent::Exit => engine::stop_now(),

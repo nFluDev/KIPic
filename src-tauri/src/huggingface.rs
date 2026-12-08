@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use base64::Engine as _;
 use serde_json::{json, Value};
 
+use crate::i18n::t;
 use crate::keys::Key;
 use crate::net::{self, fail, network, quota, Failure, Kind, CLIENT};
 
@@ -25,10 +26,10 @@ fn explain(status: u16, body: &Value) -> Failure {
         .unwrap_or("");
     match status {
         402 => quota("Hugging Face kredisi bitti", net::after(3600)),
-        429 => quota("Hugging Face yoğun · birazdan yeniden dene", net::after(60)),
-        401 | 403 => fail(Kind::Key, "Hugging Face anahtarı geçersiz ya da Inference Providers izni yok"),
-        _ if message.to_lowercase().contains("nsfw") => fail(Kind::Other, "İstem güvenlik filtresine takıldı"),
-        _ => fail(Kind::Other, format!("Hugging Face hatası {status} {}", net::short(message)).trim_end()),
+        429 => quota(t!("error.busy", provider = "Hugging Face"), net::after(60)),
+        401 | 403 => fail(Kind::Key, t!("error.hf.key")),
+        _ if message.to_lowercase().contains("nsfw") => fail(Kind::Other, t!("error.blocked")),
+        _ => fail(Kind::Other, t!("error.provider", provider = "Hugging Face", status = status, detail = net::short(message)).trim_end()),
     }
 }
 
@@ -74,12 +75,12 @@ pub async fn generate(key: Key, prompt: String, size: u32, seed: u64) -> Result<
     let base = queued["response_url"]
         .as_str()
         .and_then(routed)
-        .ok_or_else(|| fail(Kind::Other, "Hugging Face kuyruğa almadı"))?;
+        .ok_or_else(|| fail(Kind::Other, t!("error.hf.queue")))?;
     let started = Instant::now();
     let mut status = queued["status"].as_str().unwrap_or("").to_string();
     while status != "COMPLETED" {
         if started.elapsed() > net::IMAGE_TIMEOUT {
-            return Err(fail(Kind::Network, "Hugging Face yanıt vermedi"));
+            return Err(fail(Kind::Network, t!("error.noResponse", provider = "Hugging Face")));
         }
         tokio::time::sleep(POLL).await;
         let state = read(CLIENT.get(format!("{base}/status{QUEUE}")).bearer_auth(&key.token)).await?;
@@ -88,13 +89,13 @@ pub async fn generate(key: Key, prompt: String, size: u32, seed: u64) -> Result<
     let result = read(CLIENT.get(format!("{base}{QUEUE}")).bearer_auth(&key.token)).await?;
     let url = result["images"][0]["url"]
         .as_str()
-        .ok_or_else(|| fail(Kind::Other, "Hugging Face görsel vermedi"))?;
+        .ok_or_else(|| fail(Kind::Other, t!("error.noImage", provider = "Hugging Face")))?;
     if url.starts_with("data:image/") {
         return Ok(url.to_string());
     }
     // Veri adresi gelmezse görsel fal'ın https adresinden anahtarsız indirilir.
     if !url.starts_with("https://") {
-        return Err(fail(Kind::Other, "Hugging Face görsel vermedi"));
+        return Err(fail(Kind::Other, t!("error.noImage", provider = "Hugging Face")));
     }
     let response = CLIENT.get(url).send().await.map_err(|e| network("Hugging Face", e))?;
     let mime = response

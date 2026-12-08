@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 use tokio::sync::Mutex;
 
+use crate::i18n::t;
 use crate::net::{fail, Failure, Kind};
 use crate::models::{self, Package};
 
@@ -137,14 +138,14 @@ static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         // İlk istekte model yüklenir; büyük paket yavaş makinede dakikalar sürebilir.
         .timeout(Duration::from_secs(600))
         .build()
-        .expect("HTTP istemcisi")
+        .expect("HTTP client")
 });
 
 fn free_port() -> Result<u16, Failure> {
     std::net::TcpListener::bind("127.0.0.1:0")
         .and_then(|l| l.local_addr())
         .map(|a| a.port())
-        .map_err(|e| fail(Kind::Other, format!("Motor kapısı açılamadı: {e}")))
+        .map_err(|e| fail(Kind::Other, t!("error.engine.port", error = e)))
 }
 
 fn log_tail(path: &Path) -> String {
@@ -162,7 +163,7 @@ pub struct Paths {
 
 fn paths(app: &AppHandle) -> Result<Paths, Failure> {
     Ok(Paths {
-        binary: server_path(app).ok_or_else(|| fail(Kind::Other, "Yerel motor bulunamadı"))?,
+        binary: server_path(app).ok_or_else(|| fail(Kind::Other, t!("error.engine.missing")))?,
         models: models::root(app).map_err(|e| fail(Kind::Other, e))?,
         work: engine_dir(app).map_err(|e| fail(Kind::Other, e))?,
     })
@@ -172,7 +173,7 @@ async fn start(paths: &Paths, model: Local) -> Result<Running, Failure> {
     let Paths { binary, models: root, work } = paths;
     let dir = root.join(model.package().id);
     if !models::complete(&dir, model.package()) {
-        return Err(fail(Kind::Other, "Yerel model eksik"));
+        return Err(fail(Kind::Other, t!("error.engine.model")));
     }
     std::fs::create_dir_all(work.join("output")).map_err(|e| fail(Kind::Other, e.to_string()))?;
     let log = work.join("server.log");
@@ -200,20 +201,20 @@ async fn start(paths: &Paths, model: Local) -> Result<Running, Failure> {
     }
     let child = command
         .spawn()
-        .map_err(|e| fail(Kind::Other, format!("Motor açılamadı: {e}")))?;
+        .map_err(|e| fail(Kind::Other, t!("error.engine.start", error = e)))?;
     let mut running = Running { child, port, model, used: Instant::now() };
     let started = Instant::now();
     loop {
         if let Ok(Some(status)) = running.child.try_wait() {
             let why = log_tail(&log);
-            return Err(fail(Kind::Other, format!("Motor kapandı ({status}) {why}").trim_end().to_string()));
+            return Err(fail(Kind::Other, t!("error.engine.exited", status = status, detail = why).trim_end().to_string()));
         }
         let url = format!("http://127.0.0.1:{port}/sdapi/v1/options");
         if CLIENT.get(url).timeout(Duration::from_secs(2)).send().await.is_ok() {
             return Ok(running);
         }
         if started.elapsed() > START_LIMIT {
-            return Err(fail(Kind::Other, "Motor yanıt vermedi"));
+            return Err(fail(Kind::Other, t!("error.engine.noResponse")));
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
@@ -260,7 +261,7 @@ async fn generate_with(
         *server = None;
         *server = Some(start(&paths()?, model).await?);
     }
-    let running = server.as_mut().expect("motor");
+    let running = server.as_mut().expect("engine is running");
     let url = format!("http://127.0.0.1:{}/sdapi/v1/txt2img", running.port);
     let body = model.request(prompt, model.side(size), seed);
     let response = CLIENT.post(url).json(&body).send().await;
@@ -268,19 +269,19 @@ async fn generate_with(
     reap_later();
     let response = response.map_err(|e| {
         if e.is_timeout() {
-            fail(Kind::Other, "Yerel üretim çok uzun sürdü")
+            fail(Kind::Other, t!("error.engine.timeout"))
         } else {
-            fail(Kind::Other, "Yerel motora ulaşılamadı")
+            fail(Kind::Other, t!("error.engine.unreachable"))
         }
     })?;
     let status = response.status();
     let value: Value = response.json().await.unwrap_or(Value::Null);
     let image = value["images"][0].as_str().filter(|_| status.is_success()).ok_or_else(|| {
         #[cfg(debug_assertions)]
-        eprintln!("Yerel motor {status}: {value}");
+        eprintln!("{}", t!("log.engine", status = status, body = value));
         let detail = value["error"].as_str().or(value["detail"].as_str()).unwrap_or("");
         let short: String = detail.chars().take(60).collect();
-        fail(Kind::Other, format!("Yerel üretim hatası {short}").trim_end().to_string())
+        fail(Kind::Other, t!("error.engine.failed", detail = short).trim_end().to_string())
     })?;
     Ok(format!("data:image/png;base64,{image}"))
 }

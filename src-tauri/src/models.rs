@@ -15,6 +15,8 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::i18n::t;
+
 pub struct File {
     pub name: &'static str,
     url: &'static str,
@@ -127,7 +129,7 @@ pub fn packages() -> Vec<&'static Package> {
 }
 
 fn find(id: &str) -> Result<&'static Package, String> {
-    packages().into_iter().find(|p| p.id == id).ok_or_else(|| format!("Bilinmeyen paket: {id}"))
+    packages().into_iter().find(|p| p.id == id).ok_or_else(|| t!("error.download.unknown", id = id))
 }
 
 pub fn root(app: &AppHandle) -> Result<PathBuf, String> {
@@ -208,7 +210,7 @@ static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         // Toplam süre sınırı yok (GB'lık dosyalar); takılan bağlantı için okuma sınırı var.
         .read_timeout(Duration::from_secs(60))
         .build()
-        .expect("HTTP istemcisi")
+        .expect("HTTP client")
 });
 
 fn sha256_of(path: &Path) -> std::io::Result<Sha256> {
@@ -268,7 +270,7 @@ async fn fetch(
         hasher = Sha256::new();
     }
     if !status.is_success() {
-        return Err(format!("İndirme hatası {status}"));
+        return Err(t!("error.download.status", status = status));
     }
     let mut out = std::fs::OpenOptions::new()
         .create(true)
@@ -298,16 +300,16 @@ async fn fetch(
     let digest = hex(&hasher.finalize());
     if have != file.size || file.sha256.is_some_and(|h| h != digest) {
         let _ = std::fs::remove_file(&part);
-        return Err(format!("{} bozuk indi, yeniden dene", file.name));
+        return Err(t!("error.download.corrupt", file = file.name));
     }
     std::fs::rename(&part, &target).map_err(|e| e.to_string())
 }
 
 fn network(e: reqwest::Error) -> String {
     if e.is_timeout() {
-        "İndirme durdu · ağı kontrol et".into()
+        t!("error.download.stalled")
     } else {
-        "Sunucuya ulaşılamadı · ağı kontrol et".into()
+        t!("error.download.unreachable")
     }
 }
 
@@ -382,7 +384,7 @@ pub fn cancel_download(id: String) -> Result<(), String> {
 pub async fn delete_model(app: AppHandle, id: String) -> Result<(), String> {
     let package = find(&id)?;
     if ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).contains(package.id) {
-        return Err("İndirme sürüyor".into());
+        return Err(t!("error.download.busy"));
     }
     crate::engine::stop().await;
     crate::translate_service::forget();

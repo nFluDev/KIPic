@@ -2,6 +2,7 @@
 
 use serde_json::{json, Value};
 
+use crate::i18n::t;
 use crate::keys::Key;
 use crate::net::{self, fail, network, prompt_text, quota, Failure, Kind, CLIENT};
 
@@ -32,21 +33,21 @@ fn explain(status: u16, body: &Value, retry: Option<u64>) -> Failure {
         || code.ends_with("_limit_exceeded") && code != "rate_limit_exceeded";
     if billing {
         // Yeniden denemek düzeltmez; kullanıcı kredi ekleyince bir saat içinde yeniden denenir.
-        return quota("OpenAI kredisi ya da harcama sınırı doldu", net::after(3600));
+        return quota(t!("error.openai.credit"), net::after(3600));
     }
     if status == 429 {
-        return quota("OpenAI yoğun · birazdan yeniden dene", net::after(retry.unwrap_or(20).max(1)));
+        return quota(t!("error.busy", provider = "OpenAI"), net::after(retry.unwrap_or(20).max(1)));
     }
     if status == 401 {
-        return fail(Kind::Key, "OpenAI anahtarı geçersiz");
+        return fail(Kind::Key, t!("error.keyInvalid", provider = "OpenAI"));
     }
     if status == 403 && message.to_lowercase().contains("verif") {
-        return fail(Kind::Other, "OpenAI görselleri için kuruluş doğrulaması gerekli");
+        return fail(Kind::Other, t!("error.openai.verify"));
     }
     if code == "moderation_blocked" || code == "content_policy_violation" {
-        return fail(Kind::Other, "İstem OpenAI güvenlik filtresine takıldı");
+        return fail(Kind::Other, t!("error.blockedBy", provider = "OpenAI"));
     }
-    fail(Kind::Other, format!("OpenAI hatası {status} {}", net::short(message)).trim_end())
+    fail(Kind::Other, t!("error.provider", provider = "OpenAI", status = status, detail = net::short(message)).trim_end())
 }
 
 async fn post(key: &Key, path: &str, body: &Value, image: bool) -> Result<(u16, Value, Option<u64>), Failure> {
@@ -67,7 +68,7 @@ async fn post(key: &Key, path: &str, body: &Value, image: bool) -> Result<(u16, 
 }
 
 async fn call(key: &Key, path: &str, models: &[&str], body: Value, image: bool) -> Result<Value, Failure> {
-    let mut last = fail(Kind::Other, "OpenAI modeli bulunamadı");
+    let mut last = fail(Kind::Other, t!("error.noModel", provider = "OpenAI"));
     for model in models {
         let mut body = body.clone();
         body["model"] = json!(model);
@@ -105,7 +106,7 @@ pub async fn translate(key: Key, line: String, enrich: bool) -> Result<String, F
         other => other?,
     };
     prompt_text(value["choices"][0]["message"]["content"].as_str(), PROMPT_LIMIT)
-        .ok_or_else(|| fail(Kind::Other, "OpenAI çeviri vermedi"))
+        .ok_or_else(|| fail(Kind::Other, t!("error.noTranslation", provider = "OpenAI")))
 }
 
 pub async fn generate(key: Key, prompt: String, size: u32) -> Result<String, Failure> {
@@ -122,7 +123,7 @@ pub async fn generate(key: Key, prompt: String, size: u32) -> Result<String, Fai
     let value = call(&key, "/images/generations", &IMAGE_MODELS, body, true).await?;
     let data = value["data"][0]["b64_json"]
         .as_str()
-        .ok_or_else(|| fail(Kind::Other, "OpenAI görsel vermedi"))?;
+        .ok_or_else(|| fail(Kind::Other, t!("error.noImage", provider = "OpenAI")))?;
     let mime = if data.starts_with("iVBOR") { "png" } else { "jpeg" };
     Ok(format!("data:image/{mime};base64,{data}"))
 }
@@ -157,9 +158,9 @@ mod tests {
         assert_eq!(billing.kind, Kind::Quota);
         assert!(billing.until.unwrap() >= net::after(3599));
         let busy = explain(429, &error("slow_down", "rate_limit_error"), Some(7));
-        assert!(busy.message.contains("yoğun") && busy.until.unwrap() <= net::after(8));
+        assert!(busy.message.contains("busy") && busy.until.unwrap() <= net::after(8));
         assert_eq!(explain(401, &error("invalid_api_key", ""), None).kind, Kind::Key);
-        assert!(explain(400, &error("moderation_blocked", ""), None).message.contains("filtre"));
+        assert!(explain(400, &error("moderation_blocked", ""), None).message.contains("filter"));
         assert!(unknown_model(404, &Value::Null));
         assert!(unknown_model(400, &error("model_not_found", "")));
     }

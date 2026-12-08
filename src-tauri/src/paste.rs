@@ -10,6 +10,8 @@ use std::{
 };
 use tauri::AppHandle;
 
+use crate::i18n::t;
+
 pub use imp::{can_send_keys, remember_front_app, restore_focus, write_png};
 
 /// Odak önceki uygulamaya geçince yapıştırma tuşunu gönderir.
@@ -19,7 +21,7 @@ pub fn paste_into_previous(app: &AppHandle) -> Result<(), String> {
     let deadline = Instant::now() + Duration::from_millis(1500);
     while imp::front_is_ours() {
         if Instant::now() > deadline {
-            return Err("Odak geri dönmedi; görsel panoda".into());
+            return Err(t!("error.focus"));
         }
         thread::sleep(Duration::from_millis(20));
     }
@@ -48,6 +50,8 @@ mod imp {
     };
     use objc2_foundation::{NSData, NSDictionary, NSNumber, NSString};
     use tauri::AppHandle;
+
+    use crate::i18n::t;
 
     #[link(name = "ApplicationServices", kind = "framework")]
     extern "C" {
@@ -91,7 +95,7 @@ mod imp {
         }
         let (tx, rx) = mpsc::channel();
         app.run_on_main_thread(move || {
-            let _ = tx.send(f(MainThreadMarker::new().expect("ana iş parçacığı")));
+            let _ = tx.send(f(MainThreadMarker::new().expect("main thread")));
         })
         .map_err(|e| e.to_string())?;
         rx.recv().map_err(|e| e.to_string())
@@ -129,7 +133,7 @@ mod imp {
             ok
         })?
         .then_some(())
-        .ok_or_else(|| "Panoya yazılamadı".into())
+        .ok_or_else(|| t!("error.clipboard"))
     }
 
     /// Erişilebilirlik izni yoksa ilk seferde sistem sorusunu, sonra ayar
@@ -298,12 +302,14 @@ mod imp {
 mod imp {
     use tauri::AppHandle;
 
+    use crate::i18n::t;
+
     pub fn remember_front_app() {}
     pub fn front_is_ours() -> bool {
         false
     }
     pub fn write_png(_app: &AppHandle, _png: Vec<u8>) -> Result<(), String> {
-        Err("Bu sistemde pano desteklenmiyor".into())
+        Err(t!("error.clipboardUnsupported"))
     }
     pub fn can_send_keys() -> bool {
         false

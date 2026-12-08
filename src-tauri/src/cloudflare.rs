@@ -4,6 +4,7 @@
 
 use serde_json::{json, Value};
 
+use crate::i18n::t;
 use crate::keys::Key;
 use crate::net::{self, fail, network, prompt_text, quota, Failure, Kind, CLIENT};
 
@@ -23,15 +24,15 @@ fn explain(status: u16, body: &Value) -> Failure {
     let detail = error["message"].as_str().unwrap_or("");
     let lower = detail.to_lowercase();
     if code == 3036 || code == 4006 || lower.contains("daily free allocation") {
-        quota("Cloudflare günlük ücretsiz kotası doldu", net::next_utc(0))
+        quota(t!("error.cloudflare.daily"), net::next_utc(0))
     } else if status == 429 {
-        quota("Cloudflare yoğun · birazdan yeniden dene", net::after(30))
+        quota(t!("error.busy", provider = "Cloudflare"), net::after(30))
     } else if lower.contains("nsfw") {
-        fail(Kind::Other, "İstem güvenlik filtresine takıldı")
+        fail(Kind::Other, t!("error.blocked"))
     } else if matches!(status, 401 | 403) || code == 7003 || code == 10000 {
-        fail(Kind::Key, "Hesap kimliği ya da anahtar geçersiz")
+        fail(Kind::Key, t!("error.cloudflare.key"))
     } else {
-        fail(Kind::Other, format!("Cloudflare hatası {status} {}", net::short(detail)).trim_end())
+        fail(Kind::Other, t!("error.provider", provider = "Cloudflare", status = status, detail = net::short(detail)).trim_end())
     }
 }
 
@@ -62,9 +63,9 @@ async fn run(key: &Key, model: &str, input: Value) -> Result<Value, Failure> {
 
 /// Kelime kelime çeviri; sınama ve yedek için.
 async fn to_english(key: &Key, text: &str) -> Result<String, Failure> {
-    let input = json!({ "text": text, "source_lang": "tr", "target_lang": "en" });
+    let input = json!({ "text": text, "source_lang": crate::i18n::prompt(), "target_lang": "en" });
     let result = run(key, TRANSLATE_MODEL, input).await?;
-    prompt_text(result["translated_text"].as_str(), PROMPT_LIMIT).ok_or_else(|| fail(Kind::Other, "Çeviri alınamadı"))
+    prompt_text(result["translated_text"].as_str(), PROMPT_LIMIT).ok_or_else(|| fail(Kind::Other, t!("error.translationMissing")))
 }
 
 /// Dil modeli bağlamı anlayarak çevirir; istenirse görsel ayrıntı ekler.
@@ -82,7 +83,7 @@ async fn rewrite(key: &Key, text: &str, enrich: bool) -> Result<String, Failure>
     let content = result["choices"][0]["message"]["content"]
         .as_str()
         .or_else(|| result["response"].as_str());
-    prompt_text(content, PROMPT_LIMIT).ok_or_else(|| fail(Kind::Other, "Çeviri alınamadı"))
+    prompt_text(content, PROMPT_LIMIT).ok_or_else(|| fail(Kind::Other, t!("error.translationMissing")))
 }
 
 pub async fn translate(key: Key, line: String, enrich: bool) -> Result<String, Failure> {
@@ -111,7 +112,7 @@ pub async fn generate(key: Key, prompt: String, size: u32, seed: u64) -> Result<
     let result = send(IMAGE_MODEL, request).await?;
     let image = result["image"]
         .as_str()
-        .ok_or_else(|| fail(Kind::Other, "Görsel alınamadı"))?;
+        .ok_or_else(|| fail(Kind::Other, t!("error.imageMissing")))?;
     let kind = if image.starts_with("iVBOR") { "png" } else { "jpeg" };
     Ok(format!("data:image/{kind};base64,{image}"))
 }
@@ -120,7 +121,7 @@ pub async fn generate(key: Key, prompt: String, size: u32, seed: u64) -> Result<
 pub fn checked_account(account: &str) -> Result<String, Failure> {
     let account = account.trim();
     if account.len() != 32 || !account.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(fail(Kind::Key, "Hesap kimliği 32 karakter olmalı (0-9, a-f)"));
+        return Err(fail(Kind::Key, t!("error.cloudflare.account")));
     }
     Ok(account.to_string())
 }
@@ -142,13 +143,13 @@ mod tests {
     fn cloudflare_errors_are_classified() {
         let daily = error(429, 3036, "You have used up your daily free allocation of 10,000 neurons");
         assert_eq!(daily.kind, Kind::Quota);
-        assert!(daily.message.contains("günlük"));
+        assert!(daily.message.contains("daily"));
         assert!(daily.until.unwrap() > net::now());
-        assert!(error(429, 3040, "Capacity temporarily exceeded").message.contains("yoğun"));
+        assert!(error(429, 3040, "Capacity temporarily exceeded").message.contains("busy"));
         assert_eq!(error(401, 10000, "Authentication error").kind, Kind::Key);
         assert_eq!(error(404, 7003, "Could not route to /accounts/x").kind, Kind::Key);
-        assert!(error(400, 3030, "Input prompt contains NSFW content.").message.contains("filtre"));
-        assert_eq!(explain(500, &Value::Null).message, "Cloudflare hatası 500");
+        assert!(error(400, 3030, "Input prompt contains NSFW content.").message.contains("filter"));
+        assert_eq!(explain(500, &Value::Null).message, "Cloudflare error 500");
     }
 
     #[test]

@@ -9,6 +9,8 @@ use std::{
 
 use serde::Serialize;
 
+use crate::i18n::{self, t};
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -45,7 +47,7 @@ pub static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(60))
         .build()
-        .expect("HTTP istemcisi")
+        .expect("HTTP client")
 });
 
 /// Görsel istekleri dil modelinden uzun sürebilir.
@@ -72,9 +74,9 @@ fn next_utc_from(now: u64, hour: u64) -> u64 {
 
 pub fn network(provider: &str, e: reqwest::Error) -> Failure {
     if e.is_timeout() {
-        fail(Kind::Network, format!("{provider} yanıt vermedi"))
+        fail(Kind::Network, t!("error.noResponse", provider = provider))
     } else {
-        fail(Kind::Network, format!("{provider}'a ulaşılamadı · ağı kontrol et"))
+        fail(Kind::Network, t!("error.unreachable", provider = provider))
     }
 }
 
@@ -96,16 +98,22 @@ pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, Failure> 
         .map_err(|e| fail(Kind::Other, e.to_string()))?
 }
 
-/// Görsel modeline istemi çeviren dil modellerinin ortak yönergesi.
-pub const FAITHFUL: &str = "You turn a user's request, usually Turkish and sometimes English, into one English prompt for an image generation model. \
-Translate faithfully and keep every subject, name and detail; render Turkish compound nouns and idioms by their meaning. \
-Reply with the prompt only, without quotes or explanations.";
+/// Görsel modeline istemi çeviren dil modellerinin ortak yönergesi; istem dili adıyla.
+fn faithful(language: &str) -> String {
+    format!(
+        "You turn a user's request into one English prompt for an image generation model. \
+The request is usually written in {language}, but it may be in any language. \
+Translate faithfully and keep every subject, name and detail; render compound nouns and idioms by their meaning. \
+Reply with the prompt only, without quotes or explanations."
+    )
+}
 pub const ENRICH: &str = " Then add a few concrete visual details (setting, light, composition, art style) that fit the mood of the request. \
 Match its tone: a playful or funny request gets a lively, expressive illustration or cinematic look, not a stiff stock photo. \
 If the user names a style, use that style. Never change the subject. Stay under 80 words.";
 
 pub fn instruction(enrich: bool) -> String {
-    if enrich { format!("{FAITHFUL}{ENRICH}") } else { FAITHFUL.to_string() }
+    let base = faithful(&i18n::english_name(i18n::prompt()));
+    if enrich { base + ENRICH } else { base }
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,71 +9,66 @@
     <main class="panel away" id="panel">
       <form class="bar" id="form">
         <img class="logo" src="/src/logo.svg" alt="KIPic" draggable="false">
-        <textarea id="text" rows="1" aria-label="Görseli anlat" placeholder="Görseli anlat"></textarea>
-        <div class="count" role="radiogroup" aria-label="Görsel sayısı" id="count">
+        <textarea id="text" rows="1" dir="auto" data-i18n-label="panel.prompt" data-i18n-placeholder="panel.prompt"></textarea>
+        <div class="count" role="radiogroup" data-i18n-label="panel.count" id="count">
           <i aria-hidden="true"></i>
           <button type="button" role="radio" data-value="1">1</button>
           <button type="button" role="radio" data-value="2">2</button>
           <button type="button" role="radio" data-value="3">3</button>
           <button type="button" role="radio" data-value="4">4</button>
         </div>
-        <button type="button" class="icon" id="gear" aria-label="Ayarlar" title="Ayarlar" aria-expanded="false">
+        <button type="button" class="icon" id="gear" data-i18n-label="panel.settings" data-i18n-title="panel.settings" aria-expanded="false">
           <i class="warn dot" aria-hidden="true"></i>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
         </button>
-        <button type="submit" class="icon go" aria-label="Üret" title="Üret">
+        <button type="submit" class="icon go" data-i18n-label="panel.generate" data-i18n-title="panel.generate">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
         </button>
       </form>
       <div class="stage" id="stage">
         <section class="grid" id="grid" aria-live="polite"></section>
-        <form class="sheet prefs" id="prefs" aria-label="Ayarlar" hidden>
-          <label>Tema
-            <select name="theme"><option value="auto">Otomatik</option><option value="light">Açık</option><option value="dark">Koyu</option></select>
+        <form class="sheet prefs" id="prefs" data-i18n-label="panel.settings" hidden>
+          <label><span data-i18n="prefs.theme"></span>
+            <select name="theme"><option value="auto" data-i18n="prefs.themeAuto"></option><option value="light" data-i18n="prefs.themeLight"></option><option value="dark" data-i18n="prefs.themeDark"></option></select>
           </label>
-          <div>Kısayol <button type="button" class="chip" id="shortcut"></button></div>
-          <label>Çözünürlük <select name="resolution"></select></label>
-          <label>Kapanınca metni ve görselleri tut <select name="keep"></select></label>
-          <label>İstemi zenginleştir <input type="checkbox" name="enrich" role="switch"></label>
-          <label>Odak gidince kapat <input type="checkbox" name="closeOnBlur" role="switch"></label>
-          <label>Menü çubuğu simgesi <input type="checkbox" name="tray" role="switch"></label>
-          <label>Sistemle başlat <input type="checkbox" name="login" role="switch"></label>
-          <label>İstem dili <select name="lang"><option value="tr">Türkçe</option><option value="en">English</option></select></label>
-          <div data-model="large"><span>Büyük yerel model <i class="warn" title="Görsel için bir model ya da API anahtarı gerekli">!</i></span> <button type="button" class="chip model"></button></div>
-          <div data-model="small"><span>Küçük yerel model <i class="warn" title="Görsel için bir model ya da API anahtarı gerekli">!</i></span> <button type="button" class="chip model"></button></div>
-          <div data-model="tr">Yerel çeviri <button type="button" class="chip model"></button></div>
+          <div><span data-i18n="prefs.shortcut"></span> <button type="button" class="chip" id="shortcut"></button></div>
+          <label><span data-i18n="prefs.resolution"></span> <select name="resolution"></select></label>
+          <label><span data-i18n="prefs.keep"></span> <select name="keep"></select></label>
+          <label><span data-i18n="prefs.enrich"></span> <input type="checkbox" name="enrich" role="switch"></label>
+          <label><span data-i18n="prefs.closeOnBlur"></span> <input type="checkbox" name="closeOnBlur" role="switch"></label>
+          <label><span id="trayLabel"></span> <input type="checkbox" name="tray" role="switch"></label>
+          <label><span data-i18n="prefs.login"></span> <input type="checkbox" name="login" role="switch"></label>
+          <label><span data-i18n="prefs.ui"></span> <select name="ui"></select></label>
+          <label><span data-i18n="prefs.lang"></span> <select name="lang"></select></label>
+          <div data-model="large"><span><span data-i18n="prefs.large"></span> <i class="warn" data-i18n-title="error.setup">!</i></span> <button type="button" class="chip model"></button></div>
+          <div data-model="small"><span><span data-i18n="prefs.small"></span> <i class="warn" data-i18n-title="error.setup">!</i></span> <button type="button" class="chip model"></button></div>
+          <div data-model="tr"><span data-i18n="prefs.localTranslate"></span> <button type="button" class="chip model"></button></div>
           <div>
-            <button type="button" class="link" id="devButton">Geliştirici seçenekleri <i class="warn" aria-hidden="true">!</i></button>
-            <button type="button" class="link" id="quit">KIPic'ten çık</button>
+            <button type="button" class="link" id="devButton"><span data-i18n="prefs.dev"></span> <i class="warn" aria-hidden="true">!</i></button>
+            <button type="button" class="link" id="quit" data-i18n="prefs.quit"></button>
           </div>
         </form>
-        <form class="sheet dev" id="dev" aria-label="Geliştirici seçenekleri" hidden>
+        <form class="sheet dev" id="dev" data-i18n-label="dev.title" hidden>
           <div class="order-row">
-            <span>Öncelik</span>
-            <ol class="order" id="order" aria-label="Kaynak önceliği · sürükle ya da ok tuşlarıyla taşı"></ol>
+            <span data-i18n="dev.order" data-i18n-hint="dev.orderHint"></span>
+            <ol class="order" id="order" data-i18n-label="dev.orderLabel"></ol>
           </div>
           <div id="providers"></div>
           <div class="foot">
-            <button type="button" class="link" id="devBack">‹ Ayarlar</button>
-            <button type="button" class="link" id="welcomeButton">İlk kurulum</button>
+            <button type="button" class="link" id="devBack" data-i18n="dev.back"></button>
+            <button type="button" class="link" id="welcomeButton" data-i18n="dev.welcome"></button>
           </div>
         </form>
-        <form class="sheet prefs welcome" id="welcome" aria-label="İlk kurulum" hidden>
-          <p class="hello">Hoş geldin · KIPic'i bu bilgisayara göre ayarlayalım</p>
-          <div>İstem dili
-            <div class="seg" role="radiogroup" aria-label="İstem dili" id="lang">
-              <i aria-hidden="true"></i>
-              <button type="button" role="radio" data-value="tr">Türkçe</button>
-              <button type="button" role="radio" data-value="en">English</button>
-            </div>
-          </div>
-          <div>Bu bilgisayar <span class="value" id="machine"></span></div>
-          <div>Öneri <span class="value" id="advice"></span></div>
+        <form class="sheet prefs welcome" id="welcome" data-i18n-label="welcome.title" hidden>
+          <p class="hello" data-i18n="welcome.hello"></p>
+          <label><span data-i18n="welcome.language"></span> <select name="ui"></select></label>
+          <div><span data-i18n="welcome.machine"></span> <span class="value" id="machine" data-i18n-hint="welcome.scanning"></span></div>
+          <div><span data-i18n="welcome.advice"></span> <span class="value" id="advice" data-i18n-hint="welcome.scanning"></span></div>
           <p class="why" id="why"></p>
-          <label>Sistemle başlat <input type="checkbox" name="login" role="switch" checked></label>
+          <label><span data-i18n="prefs.login"></span> <input type="checkbox" name="login" role="switch" checked></label>
           <div>
-            <button type="button" class="link" id="later">Sonra</button>
-            <button type="button" class="save" id="apply" disabled>Kur</button>
+            <button type="button" class="link" id="later" data-i18n="welcome.later"></button>
+            <button type="button" class="save" id="apply" disabled data-i18n="welcome.apply"></button>
           </div>
         </form>
       </div>

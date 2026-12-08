@@ -18,7 +18,9 @@ pub struct Settings {
     pub tray: bool,
     /// Kaynak önceliği: sağlayıcı kimlikleri ve "local".
     pub order: Vec<String>,
-    /// İstem dili: "tr" ya da "en". İngilizcede çeviri atlanır.
+    /// Arayüz dili ("tr", "en" …); boşsa sistem dili (i18n.rs).
+    pub ui: String,
+    /// İstem dili; boşsa arayüz diliyle aynı. İngilizcede çeviri atlanır.
     pub lang: String,
     /// İlk açılış sayfası görüldü mü.
     pub onboarded: bool,
@@ -53,7 +55,8 @@ impl Default for Settings {
             close_on_blur: false,
             tray: true,
             order: DEFAULT_ORDER.map(String::from).to_vec(),
-            lang: "tr".into(),
+            ui: String::new(),
+            lang: String::new(),
             onboarded: false,
             login: false,
         }

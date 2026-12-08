@@ -33,4 +33,4 @@ github.com/leejet/stable-diffusion.cpp `master-1204-682da3a`:
 - Intel Mac: hazır sürüm yok; `scripts/motor-derle.sh` (21 dk). AMD + Metal çöküyor, CPU kullanılır.
 
 ## Diğer diller
-opus-mt es/de/fr/ru/zh-en paketleri de yaklaşık 0,3 GB (Apache-2.0 veya CC-BY-4.0). Henüz katalogda değil.
+Arayüz 8 dilde (Faz 4.5), yerel çeviri yalnız Türkçe. opus-mt de/es/ru/ja/zh/ar-en paketleri de yaklaşık 0,3 GB (Apache-2.0 veya CC-BY-4.0); henüz katalogda değil. O dillerde yerel üretimde istem anahtarlı bir metin modeliyle çevrilir, o da yoksa olduğu gibi gider.

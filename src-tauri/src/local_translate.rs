@@ -6,6 +6,8 @@
 
 use std::{collections::HashMap, fs, path::Path};
 
+use crate::i18n::t;
+
 use candle_core::{DType, Device, Tensor, D};
 use candle_nn::VarBuilder;
 use candle_transformers::models::marian::{Config, MTModel};
@@ -73,12 +75,12 @@ fn fields(data: &[u8]) -> Option<Vec<(u64, &[u8], u64)>> {
 impl Pieces {
     pub fn parse(data: &[u8]) -> Result<Self, Error> {
         let mut scores = HashMap::new();
-        for (field, body, _) in fields(data).ok_or("source.spm okunamadı")? {
+        for (field, body, _) in fields(data).ok_or_else(|| t!("error.localTranslate.read", file = "source.spm"))? {
             if field != 1 {
                 continue;
             }
             let (mut piece, mut score, mut kind) = (None, 0f32, 1u64);
-            for (f, value, number) in fields(body).ok_or("source.spm okunamadı")? {
+            for (f, value, number) in fields(body).ok_or_else(|| t!("error.localTranslate.read", file = "source.spm"))? {
                 match f {
                     1 => piece = std::str::from_utf8(value).ok(),
                     2 if value.len() == 4 => score = f32::from_le_bytes(value.try_into().unwrap()),
@@ -92,7 +94,7 @@ impl Pieces {
             }
         }
         if scores.is_empty() {
-            return Err("source.spm boş".into());
+            return Err(t!("error.localTranslate.empty", file = "source.spm"));
         }
         let longest = scores.keys().map(|p| p.chars().count()).max().unwrap_or(1);
         let lowest = scores.values().copied().fold(f32::INFINITY, f32::min);

@@ -39,7 +39,7 @@ pub struct Advice {
     pub primary: String,
     /// Yedek: "small", "cloudflare" ya da yok.
     pub backup: Option<String>,
-    /// Tek satırlık gerekçe.
+    /// Tek satırlık gerekçenin çeviri anahtarı (`advice.*`); arayüz dil değişince yeniden yazar.
     pub reason: String,
 }
 
@@ -67,9 +67,9 @@ pub fn advise(hw: &Hardware) -> Advice {
     let enough_ram_for_small = hw.ram_gb >= 7.5;
     if hw.os == "macos" && hw.apple_silicon {
         return if hw.ram_gb >= 15.5 {
-            advice(LOCAL_FIRST, "large", Some("cloudflare"), "Apple Silicon ve 16 GB bellek: büyük yerel model hızlı çalışır, internetsiz ve ücretsiz.")
+            advice(LOCAL_FIRST, "large", Some("cloudflare"), "advice.appleLarge")
         } else {
-            advice(API_FIRST, "cloudflare", Some("small"), "Bellek büyük model için az: Cloudflare'in ücretsiz katmanı önce, küçük yerel model yedek.")
+            advice(API_FIRST, "cloudflare", Some("small"), "advice.appleSmall")
         };
     }
     if hw.os == "windows" {
@@ -80,16 +80,16 @@ pub fn advise(hw: &Hardware) -> Advice {
             .filter_map(|g| g.vram_gb)
             .fold(0.0_f32, f32::max);
         if best >= 7.5 && hw.ram_gb >= 15.5 {
-            return advice(LOCAL_FIRST, "large", Some("cloudflare"), "Güçlü ekran kartı: büyük yerel model GPU'da çalışır, internetsiz ve ücretsiz.");
+            return advice(LOCAL_FIRST, "large", Some("cloudflare"), "advice.gpuLarge");
         }
         let backup = (best >= 3.5 || enough_ram_for_small).then_some("small");
-        return advice(API_FIRST, "cloudflare", backup, "Ekran kartı büyük model için zayıf: Cloudflare'in ücretsiz katmanı önce.");
+        return advice(API_FIRST, "cloudflare", backup, "advice.gpuWeak");
     }
     // Intel Mac (AMD dahil): motor yalnız işlemcide çalışır.
     let reason = if hw.os == "macos" {
-        "Intel Mac'te yerel üretim işlemcide ve yavaş: Cloudflare'in ücretsiz katmanı önce."
+        "advice.intelMac"
     } else {
-        "Cloudflare'in ücretsiz katmanı önce."
+        "advice.default"
     };
     advice(API_FIRST, "cloudflare", enough_ram_for_small.then_some("small"), reason)
 }

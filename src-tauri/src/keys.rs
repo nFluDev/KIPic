@@ -17,6 +17,7 @@ use keyring::{Entry, Error as KeyringError};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
+use crate::i18n::t;
 use crate::net::{blocking, fail, now, Failure, Kind};
 use crate::{cloudflare, gemini, huggingface, openai};
 
@@ -140,7 +141,7 @@ fn entry(user: &str) -> Result<Entry, Failure> {
 }
 
 fn keychain_failure(e: KeyringError) -> Failure {
-    fail(Kind::Other, format!("Anahtar zinciri: {e}"))
+    fail(Kind::Other, t!("error.keyStore", error = e))
 }
 
 fn new_id() -> String {
@@ -220,7 +221,7 @@ where
         match f(key).await {
             Ok(value) => return Ok(value),
             Err(e) => {
-                eprintln!("{} anahtarı …{}: {}", provider.name(), &id[id.len() - 4..], e.message);
+                eprintln!("{}", t!("log.keyFailed", provider = provider.name(), tail = &id[id.len() - 4..], error = e.message));
                 let next = match e.kind {
                     Kind::Quota => {
                         pause(&id, e.until.unwrap_or_else(|| crate::net::after(60)), Reason::Quota);
@@ -239,7 +240,7 @@ where
             }
         }
     }
-    Err(first.unwrap_or_else(|| fail(Kind::Key, format!("{} anahtarı yok", provider.name()))))
+    Err(first.unwrap_or_else(|| fail(Kind::Key, t!("error.noKey", provider = provider.name()))))
 }
 
 // ---- Arayüz ----
@@ -297,7 +298,7 @@ pub async fn keys_list() -> Result<Vec<ProviderView>, Failure> {
 fn clean_token(token: &str) -> Result<String, Failure> {
     let token = token.trim();
     if token.is_empty() || !token.bytes().all(|b| b.is_ascii_graphic()) {
-        return Err(fail(Kind::Key, "Anahtarı yapıştır"));
+        return Err(fail(Kind::Key, t!("error.pasteKey")));
     }
     Ok(token.to_string())
 }
@@ -326,7 +327,7 @@ pub async fn key_add(provider: Provider, token: String, account: Option<String>)
         let mut store = read_store()?;
         let list = store.entry(provider).or_default();
         if list.iter().any(|k| k.token == key.token) {
-            return Err(fail(Kind::Other, "Bu anahtar zaten kayıtlı"));
+            return Err(fail(Kind::Other, t!("error.duplicateKey")));
         }
         list.push(key);
         write_store(&store)?;
