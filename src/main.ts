@@ -14,6 +14,9 @@ type Settings = {
   closeOnBlur: boolean;
   tray: boolean;
   order: string[];
+  lang: "tr" | "en";
+  onboarded: boolean;
+  login: boolean;
 };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -26,6 +29,7 @@ const toast = $("toast");
 const dev = $<HTMLFormElement>("dev");
 const prefs = $<HTMLFormElement>("prefs");
 const gear = $<HTMLButtonElement>("gear");
+const welcome = $<HTMLFormElement>("welcome");
 const go = form.querySelector<HTMLButtonElement>(".go")!;
 const WIDTH = 520;
 const TEXT_MAX = 136; // altı satır; sonrası kayar
@@ -35,6 +39,7 @@ const defaults: Settings = {
   theme: "auto", count: 1, shortcut: "Super+Shift+P", resolution: 512,
   keep: 5, enrich: true, closeOnBlur: false, tray: true,
   order: ["gemini", "openai", "cloudflare", "huggingface", "local"],
+  lang: "tr", onboarded: false, login: false,
 };
 const settings: Settings = isTauri()
   ? await invoke<Settings>("get_settings")
@@ -126,8 +131,18 @@ function setShown(n: number) {
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, still() ? 0 : ms));
 
+// İlk açılış sayfası nasıl kapanırsa kapansın bir daha kendiliğinden açılmaz.
+function leaveWelcome() {
+  panel.classList.remove("welcoming");
+  if (settings.onboarded) return;
+  settings.onboarded = true;
+  void save();
+}
+
 function openSheet(next: HTMLFormElement) {
   stopRecording();
+  if (sheet === welcome && next !== welcome) leaveWelcome();
+  panel.classList.toggle("welcoming", next === welcome);
   if (sheet && sheet !== next) sheet.hidden = true;
   sheet = next;
   next.hidden = false;
@@ -149,6 +164,7 @@ function closeSheet(instant = false) {
     resetNewKeys();
     resume = false;
   }
+  if (old === welcome) leaveWelcome();
   const done = () => {
     if (sheet === old) return;
     old.hidden = true;
@@ -217,18 +233,24 @@ function fillSettings() {
   field("theme").value = settings.theme;
   field("resolution").value = String(settings.resolution);
   field("keep").value = String(settings.keep);
-  for (const name of ["enrich", "closeOnBlur", "tray"] as const) field<HTMLInputElement>(name).checked = settings[name];
+  field("lang").value = settings.lang;
+  for (const name of ["enrich", "closeOnBlur", "tray", "login"] as const) field<HTMLInputElement>(name).checked = settings[name];
   shortcutButton.textContent = shortcutLabel(settings.shortcut);
 }
 
 prefs.addEventListener("submit", (e) => e.preventDefault());
-prefs.addEventListener("change", () => {
+prefs.addEventListener("change", async () => {
   settings.theme = field("theme").value as Settings["theme"];
   settings.resolution = Number(field("resolution").value);
   settings.keep = Number(field("keep").value);
-  for (const name of ["enrich", "closeOnBlur", "tray"] as const) settings[name] = field<HTMLInputElement>(name).checked;
+  settings.lang = field("lang").value as Settings["lang"];
+  for (const name of ["enrich", "closeOnBlur", "tray", "login"] as const) settings[name] = field<HTMLInputElement>(name).checked;
   applyTheme();
-  void save();
+  // Sistemle başlatma reddedilirse anahtar eski yerine döner.
+  if (!(await save()) && isTauri()) {
+    Object.assign(settings, await invoke<Settings>("get_settings"));
+    fillSettings();
+  }
 });
 
 function openSettings() {
@@ -375,6 +397,7 @@ window.addEventListener(
 $("quit").addEventListener("click", () => void invoke("quit"));
 $("devButton").addEventListener("click", () => void openDev());
 $("devBack").addEventListener("click", openSettings);
+$("welcomeButton").addEventListener("click", () => void openWelcome());
 
 // ---- Görsel kartları ----
 
@@ -927,6 +950,123 @@ async function removeKey(provider: string, id: string, button: HTMLButtonElement
   }
 }
 
+// ---- İlk açılış: dil, donanım taraması, öneri ----
+
+type Gpu = { name: string; vendor: string; vramGb: number | null };
+type Hardware = { os: string; appleSilicon: boolean; cpu: string; ramGb: number; gpus: Gpu[] };
+type Advice = { order: string[]; primary: "cloudflare" | "large" | "small"; backup: string | null; reason: string };
+type Scan = { hardware: Hardware; advice: Advice };
+
+// Tarayıcı önizlemesinde bu Mac'in taraması.
+const sampleScan: Scan = {
+  hardware: { os: "macos", appleSilicon: false, cpu: "Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", ramGb: 16,
+    gpus: [{ name: "AMD Radeon RX 580", vendor: "amd", vramGb: 8 }] },
+  advice: { order: ["cloudflare", "gemini", "openai", "huggingface", "local"], primary: "cloudflare", backup: "small",
+    reason: "Intel Mac'te yerel üretim işlemcide ve yavaş: Cloudflare'in ücretsiz katmanı önce." },
+};
+
+let scan: Promise<Scan> | null = null;
+const scanned = () => (scan ??= isTauri() ? invoke<Scan>("scan_hardware") : wait(900).then(() => sampleScan));
+
+const langGroup = $("lang");
+const langs = [...langGroup.querySelectorAll<HTMLButtonElement>("button")];
+let welcomeLang: Settings["lang"] = settings.lang;
+function pickLang(lang: Settings["lang"]) {
+  welcomeLang = lang;
+  const at = langs.findIndex((b) => b.dataset.value === lang);
+  langGroup.style.setProperty("--at", String(at));
+  langs.forEach((b, i) => {
+    b.setAttribute("aria-checked", String(i === at));
+    b.tabIndex = i === at ? 0 : -1;
+  });
+}
+langs.forEach((b, i) => {
+  b.addEventListener("click", () => pickLang(b.dataset.value as Settings["lang"]));
+  b.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const next = langs[(i + 1) % langs.length];
+    next.focus();
+    next.click();
+  });
+});
+
+const machineLine = (hw: Hardware) => {
+  const cpu = hw.cpu.replace(/\((R|TM)\)/gi, "").replace(/\s+CPU\b|\s*@.*$/gi, "").replace(/\s+/g, " ").trim();
+  // Apple Silicon'da işlemci ve ekran kartı aynı çip.
+  const gpus = hw.gpus.filter((g) => !(hw.appleSilicon && cpu.includes(g.name)) && g.name !== cpu)
+    .map((g) => (g.vramGb ? `${g.name} ${Math.round(g.vramGb)} GB` : g.name));
+  const ram = hw.ramGb ? `${Math.round(hw.ramGb)} GB RAM` : "";
+  return [cpu, ...gpus, ram].filter(Boolean).join(" · ");
+};
+const choiceNames: Record<string, string> = { cloudflare: "Cloudflare", large: "büyük yerel model", small: "küçük yerel model" };
+
+let advice: Advice | null = null;
+async function openWelcome() {
+  pickLang(settings.lang);
+  const login = welcome.elements.namedItem("login") as HTMLInputElement;
+  // İlk açılışta açık önerilir; sonradan açılınca mevcut durum gösterilir.
+  login.checked = settings.onboarded ? settings.login : true;
+  openSheet(welcome);
+  const apply = $<HTMLButtonElement>("apply");
+  apply.focus();
+  const result = await scanned().catch(() => null);
+  if (sheet !== welcome) return;
+  const machine = $("machine");
+  const adviceBox = $("advice");
+  if (!result) {
+    machine.textContent = "taranamadı";
+    advice = { ...sampleScan.advice, reason: "" };
+  } else {
+    advice = result.advice;
+    machine.textContent = machineLine(result.hardware);
+    machine.title = machine.textContent;
+  }
+  const primary = Object.assign(document.createElement("b"), { textContent: choiceNames[advice.primary] ?? advice.primary });
+  adviceBox.replaceChildren(primary);
+  if (advice.backup) adviceBox.append(` › ${choiceNames[advice.backup] ?? advice.backup}`);
+  adviceBox.title = adviceBox.textContent ?? "";
+  $("why").textContent = advice.reason;
+  apply.disabled = false;
+  fit(stageHeight());
+}
+
+// Kur: dil, öncelik ve sistemle başlatma uygulanır; önerilen kaynak kurulu değilse
+// kurulacağı yer açılır (anahtar alanı ya da model indirme).
+$("apply").addEventListener("click", async () => {
+  if (!advice) return;
+  settings.lang = welcomeLang;
+  settings.order = advice.order;
+  settings.login = (welcome.elements.namedItem("login") as HTMLInputElement).checked;
+  settings.onboarded = true;
+  if (!(await save()) && isTauri()) Object.assign(settings, await invoke<Settings>("get_settings"));
+  await Promise.all([refreshSources(), refreshModels()]);
+  const ready = advice.primary === "cloudflare"
+    ? sources.slots.some((s) => s.id === "cloudflare" && s.configured)
+    : models.get(advice.primary)?.installed === true;
+  if (ready) {
+    closeSheet();
+    return say(`Hazır · önce ${choiceNames[advice.primary]}`, 2600);
+  }
+  if (advice.primary === "cloudflare") {
+    await openDev();
+    const row = providersBox.querySelector<HTMLElement>('[data-provider="cloudflare"] .new-key');
+    if (row) toggleNewKey(row, true);
+    return say("Cloudflare anahtarını ekle · ücretsiz", 3200);
+  }
+  openSettings();
+  await refreshModels();
+  if (!models.get(advice.primary)?.installed) void download(advice.primary);
+});
+
+// Sonra: yalnız dil seçimi kalır; öncelik ve sistemle başlatma değişmez.
+$("later").addEventListener("click", () => {
+  settings.lang = welcomeLang;
+  settings.onboarded = true;
+  void save();
+  closeSheet();
+});
+
 // ---- Panel ----
 
 form.addEventListener("submit", (e) => {
@@ -1012,3 +1152,4 @@ await document.fonts.ready;
 void refreshSources();
 autosize();
 appear();
+if (!settings.onboarded) void openWelcome();

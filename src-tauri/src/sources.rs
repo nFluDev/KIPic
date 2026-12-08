@@ -112,7 +112,8 @@ async fn rewrite(provider: Provider, line: &str, enrich: bool) -> Result<String,
 /// Kendi çevirisi olmayan kaynak için en iyi çevirmen: yerel öncelikliyse önce opus-mt,
 /// sonra öncelik sırasındaki anahtarlı metin modelleri; hiçbiri yoksa istem olduğu gibi.
 async fn any_translation(app: &AppHandle, line: &str, enrich: bool, local_first: bool) -> String {
-    let local = translate_service::available(app);
+    // opus-mt yalnız Türkçeden çevirir.
+    let local = translate_service::available(app) && settings::load(app).lang != "en";
     if local_first && local {
         if let Ok(english) = translate_service::translate(app, line).await {
             return english;
@@ -148,6 +149,19 @@ pub async fn translate(app: AppHandle, prompt: String, enrich: bool) -> Result<T
     let Some(&source) = order(&app).await.first() else {
         return Err(nothing_usable(&app).await);
     };
+    // İngilizce yazan kullanıcının istemi çevrilmez; yalnız zenginleştirme açıksa yazılır.
+    if settings::load(&app).lang == "en" {
+        let english = match source {
+            _ if !enrich => line,
+            Source::Large | Source::Small => line,
+            Source::Gemini | Source::Openai | Source::Cloudflare => {
+                let provider = source.provider().expect("API");
+                rewrite(provider, &line, true).await.unwrap_or(line)
+            }
+            Source::Huggingface => any_translation(&app, &line, true, false).await,
+        };
+        return Ok(Translation { english, source });
+    }
     let english = match source {
         // Görsel modeli Türkçeyi anlar; yalnız zenginleştirme için dil modeline gidilir.
         Source::Gemini | Source::Openai if !enrich => line,

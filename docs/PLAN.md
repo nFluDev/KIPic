@@ -23,7 +23,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 | 2.5 | Geri bildirim: ayarlar sayfası, logo, odak/kısayol/sürükleme düzeltmeleri, daha iyi model ve istem | Sonnet 5.5 | high | bitti |
 | 3 | Yerel model testi, motor, indirme/silme, çeviri (candle + opus-mt) | Opus 5.5 | high | bitti (Intel'de CPU) |
 | 3.5 | Kaynaklar: Gemini, OpenAI, Hugging Face, çoklu anahtar, öncelik sırası, geliştirici seçenekleri | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda) |
-| 4 | İlk açılış: dil, donanım taraması, öneri, öncelik (ayarlar ve kısayol kaydedici 2.5'te yapıldı) | Opus 5.5 | medium | |
+| 4 | İlk açılış: dil, donanım taraması, öneri, öncelik; sistemle başlat (ayarlar ve kısayol kaydedici 2.5'te yapıldı) | Opus 5.5 | medium | bitti (uygulama içi deneme kullanıcıda) |
 | 5 | Paketleme: macOS ve Windows kurulum dosyaları | Sonnet 5.5 | medium | |
 
 Faz 1 kararları:
@@ -84,6 +84,18 @@ Faz 3.5 kararları:
 - Denendi (kullanıcı): uygulama içinde küçük yerel üretim (çalışıyor; kalite beklendiği gibi düşük, Cloudflare daha iyi bulundu), açık panele başka uygulamadan tıklayınca yapıştırma, açılış ve kapanış animasyonu (yanıp sönme yok, "premium" bulundu).
 - Henüz denenmedi: uygulama içinde indirme düğmeleri; gerçek Gemini/OpenAI/HF anahtarıyla üretim. Bilgisayar kullanımı aracı KIPic.app'i göremiyor.
 
+Faz 4 kararları:
+- İlk açılış ayrı pencere değil: ayarlar gibi panelin içinde tek sayfa (`#welcome`). Satırlar: istem dili (Türkçe / English), "Bu bilgisayar" (tek satır, tamamı ipucunda), öneri ("**Cloudflare** › küçük yerel model") ve tek satır gerekçe, sistemle başlat, "Sonra" / "Kur". Tarama sürerken değerler "Taranıyor…" diye nefes alır.
+- Sayfa açıkken Faz 3.5'in turuncu uyarıları gizli (`.welcoming`); sayfa kapanınca (Kur, Sonra, Esc, ayarlar, üretim) uyarılar kaynak yoksa geri gelir. Sayfa nasıl kapanırsa kapansın `onboarded` olur, bir daha kendiliğinden açılmaz; Geliştirici seçenekleri > "İlk kurulum" ile yeniden açılır. Faz 4'ten önceki settings.json'da alan yok, bu yüzden mevcut kurulumda bir kez görünür.
+- Öneri otomatik uygulanmaz, "Kur" ile uygulanır: dil, öncelik sırası, sistemle başlat. Önerilen kaynak kurulu değilse kurulacağı yer açılır (Cloudflare: geliştirici seçenekleri, anahtar alanı açık; yerel: ayarlar ve indirme başlar). Kuruluysa panel "Hazır" der ve kapanır. "Sonra" yalnız dili saklar.
+- Tarama (src-tauri/src/hardware.rs) yalnız okur, dışarı bir şey gitmez. macOS: `sysctl` (bellek, işlemci, `hw.optional.arm64` ile Rosetta altında da Apple Silicon), `system_profiler SPDisplaysDataType -json` (~0,7 sn). Windows: DXGI bağdaştırıcıları (ayrık bellek; 1 GB altı tümleşik sayılır), `GlobalMemoryStatusEx`, kayıt defterinden işlemci adı.
+- Öneri (`advise`, testli): Apple Silicon 16 GB+ → büyük yerel önce, Cloudflare yedek; daha az bellek → Cloudflare önce, küçük yerel yedek. Windows NVIDIA/AMD 8 GB+ ekran belleği ve 16 GB+ bellek → büyük yerel önce; değilse Cloudflare önce. Intel Mac (AMD dahil) her zaman Cloudflare önce (motor CPU'da), 8 GB+ bellekte küçük yerel yedek. API önerisi Cloudflare çünkü ücretsiz katmanı olan tek görsel kaynağı. Sıralar: API önce `cloudflare, gemini, openai, huggingface, local`; yerel önce `local, cloudflare, gemini, openai, huggingface`.
+- Bu Mac'in taraması: "Intel Core i5-9400F · AMD Radeon RX 580 8 GB · 16 GB RAM" → Cloudflare › küçük yerel.
+- İstem dili `settings.lang` ("tr" varsayılan). English seçilince çeviri atlanır: zenginleştirme kapalıysa istem olduğu gibi gider, açıksa sağlayıcının metin modeli yazar; yerelde opus-mt kullanılmaz (yalnız Türkçeden çevirir). Arayüz Türkçe kaldı (soru açık). Ayarlar'da da "İstem dili" seçimi var.
+- Sistemle başlat: `tauri-plugin-autostart` (macOS LaunchAgent, Windows HKCU Run), `--autostart` bayrağıyla açılır; o zaman panel görünmez, menü çubuğunda bekler (ilk kurulum görülmediyse görünür). Doğrusu işletim sisteminde: ayarlar açılırken oradan okunur, reddedilirse anahtar geri döner. Ayarlar'da "Sistemle başlat" anahtarı; ilk açılışta açık önerilir. Varsayılan kapalı.
+- Denendi: Rust testleri (öneri kuralları, system_profiler çıktısı), bu Mac'te gerçek tarama, Windows `cargo check` (DXGI, kayıt defteri, bellek), tarayıcı önizlemesinde açık/koyu tema, Kur akışı (`?bos`), ayarlar satırları. `npm run app:paket` derlendi.
+- Henüz denenmedi: uygulama içinde ilk açılış ve sistemle başlatma (oturum kapatıp açınca panelin görünmemesi). Windows tarafı yalnız derlendi. Paketli uygulamanın LaunchAgent'ı derleme klasöründeki yolu gösterir; Faz 5'te kurulu yolla yeniden sınanmalı.
+
 Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Store'a uygun değil), genişlik 520. 1 görsel tam, 2-3 tek sıra, 4 iki sıra. Esc önce görselleri kapatır, sonra gizler.
 
 ## Riskler
@@ -92,6 +104,7 @@ Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Sto
 - opus-mt deyimleri düz çevirir ("kel alaka").
 - Cmd+Shift+P, VS Code ve Firefox kısayollarıyla çakışır.
 - Windows tarafı bu makinede denenemez.
+- macOS sistemle başlatmayı açınca "Arka plan öğesi eklendi" bildirimi gösterir; LaunchAgent eski yöntem, Faz 5'te SMAppService'e geçmek gerekebilir.
 - Gemini/OpenAI model adları ve hata gövdeleri belgelerden yazıldı, gerçek anahtarla sınanmadı; ad tanınmazsa sıradaki modele geçilir. Gemini günlük yenilenmesi yaz saatinde 1 sa geç hesaplanır (08:00 UTC sabit).
 - Erişilebilirlik izni: imzasız paket listede görünse de izin almıyor. Sertifika yoksa geçici imza kullanılır ve izin her derlemede yeniden verilir (gerekirse `tccutil reset Accessibility com.kipic.desktop`). `npm run app` terminalden açıldığında izni terminal uygulaması taşır. Dağıtım (Faz 5) için bu yerel sertifika yetmez.
 - Faz 3'ün büyük yerel modeli (FLUX.2 klein 4B) şu an Cloudflare'de kullanılan modelle aynı; yerelde daha güzel sonuç beklenmemeli.

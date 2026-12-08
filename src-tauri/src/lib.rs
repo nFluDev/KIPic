@@ -1,6 +1,7 @@
 mod cloudflare;
 mod engine;
 mod gemini;
+mod hardware;
 mod huggingface;
 mod keys;
 mod local_translate;
@@ -22,11 +23,27 @@ use tauri::{
     tray::TrayIconBuilder,
     AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow, WindowEvent,
 };
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+/// Sistemle açılınca bu bayrakla gelir: panel kendiliğinden görünmez.
+const AUTOSTART_FLAG: &str = "--autostart";
 
 #[tauri::command]
 fn get_settings(app: AppHandle) -> Settings {
-    settings::load(&app)
+    let mut settings = settings::load(&app);
+    // Kullanıcı sistem ayarlarından kapatmış olabilir; doğrusu işletim sisteminde.
+    settings.login = app.autolaunch().is_enabled().unwrap_or(settings.login);
+    settings
+}
+
+fn set_login(app: &AppHandle, on: bool) -> Result<(), String> {
+    let launch = app.autolaunch();
+    if launch.is_enabled().unwrap_or(!on) == on {
+        return Ok(());
+    }
+    let done = if on { launch.enable() } else { launch.disable() };
+    done.map_err(|e| format!("Sistemle başlatma ayarlanamadı: {e}"))
 }
 
 #[tauri::command]
@@ -42,6 +59,7 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         let _ = shortcuts.unregister(old.as_str());
     }
+    set_login(&app, settings.login)?;
     show_tray(&app, settings.tray);
     settings::store(&app, &settings)
 }
@@ -224,6 +242,7 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_FLAG])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _, event| {
@@ -241,11 +260,15 @@ pub fn run() {
             tray(app)?;
             let saved = settings::load(app.handle());
             show_tray(app.handle(), saved.tray);
-            let shortcut = saved.shortcut;
+            let shortcut = saved.shortcut.clone();
             if let Err(e) = app.global_shortcut().register(shortcut.as_str()) {
                 eprintln!("Kısayol kaydedilemedi ({shortcut}): {e}");
             }
-            show(app.handle());
+            // Sistemle açılışta menü çubuğunda bekler; ilk açılış sayfası görülmediyse görünür.
+            let autostarted = std::env::args().any(|a| a == AUTOSTART_FLAG);
+            if !autostarted || !saved.onboarded {
+                show(app.handle());
+            }
             Ok(())
         })
         // Kapatmak gizler; uygulama kısayol için açık kalır (çıkış: tepsi menüsü, ayarlar).
@@ -276,6 +299,7 @@ pub fn run() {
             models::cancel_download,
             models::delete_model,
             sources::sources_state,
+            hardware::scan_hardware,
             keys::keys_list,
             keys::key_add,
             keys::key_remove,

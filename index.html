@@ -37,6 +37,8 @@
           <label>İstemi zenginleştir <input type="checkbox" name="enrich" role="switch"></label>
           <label>Odak gidince kapat <input type="checkbox" name="closeOnBlur" role="switch"></label>
           <label>Menü çubuğu simgesi <input type="checkbox" name="tray" role="switch"></label>
+          <label>Sistemle başlat <input type="checkbox" name="login" role="switch"></label>
+          <label>İstem dili <select name="lang"><option value="tr">Türkçe</option><option value="en">English</option></select></label>
           <div data-model="large"><span>Büyük yerel model <i class="warn" title="Görsel için bir model ya da API anahtarı gerekli">!</i></span> <button type="button" class="chip model"></button></div>
           <div data-model="small"><span>Küçük yerel model <i class="warn" title="Görsel için bir model ya da API anahtarı gerekli">!</i></span> <button type="button" class="chip model"></button></div>
           <div data-model="tr">Yerel çeviri <button type="button" class="chip model"></button></div>
@@ -53,6 +55,25 @@
           <div id="providers"></div>
           <div class="foot">
             <button type="button" class="link" id="devBack">‹ Ayarlar</button>
+            <button type="button" class="link" id="welcomeButton">İlk kurulum</button>
+          </div>
+        </form>
+        <form class="sheet prefs welcome" id="welcome" aria-label="İlk kurulum" hidden>
+          <p class="hello">Hoş geldin · KIPic'i bu bilgisayara göre ayarlayalım</p>
+          <div>İstem dili
+            <div class="seg" role="radiogroup" aria-label="İstem dili" id="lang">
+              <i aria-hidden="true"></i>
+              <button type="button" role="radio" data-value="tr">Türkçe</button>
+              <button type="button" role="radio" data-value="en">English</button>
+            </div>
+          </div>
+          <div>Bu bilgisayar <span class="value" id="machine"></span></div>
+          <div>Öneri <span class="value" id="advice"></span></div>
+          <p class="why" id="why"></p>
+          <label>Sistemle başlat <input type="checkbox" name="login" role="switch" checked></label>
+          <div>
+            <button type="button" class="link" id="later">Sonra</button>
+            <button type="button" class="save" id="apply" disabled>Kur</button>
           </div>
         </form>
       </div>
