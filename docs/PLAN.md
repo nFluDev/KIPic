@@ -8,7 +8,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 - Kısayol: `Cmd+Shift+P` / `Win+Shift+P`, değiştirilebilir. En az bir Ctrl, Shift veya Cmd/Win gerekir; yalnız Shift + yazı tuşu kabul edilmez.
 - Tema: açık, koyu, otomatik.
 - Görsel kartı: sağ üstte kopyala, en sağda indir; karta tıklamak yapıştırır.
-- Kaynaklar öncelik sırasıyla denenir. Faz 3.5 kararı: varsayılan sıra API'ler önce (Gemini, Cloudflare), yerel en son; sıra geliştirici seçeneklerinden sürükle bırakla değişir. Anahtarı olmayan kaynak atlanır, kotası dolan anahtar/kaynak sıradakine bırakır.
+- Kaynaklar öncelik sırasıyla denenir: varsayılan Gemini > OpenAI > Cloudflare > Hugging Face > yerel; sıra geliştirici seçeneklerinden sürükle bırakla değişir. Anahtarı olmayan kaynak atlanır, kotası dolan anahtar/kaynak sıradakine bırakır, kota yenilenince öncelikli kaynağa dönülür.
 - Hiçbir model indirili gelmez. Anahtar da model de yoksa üretimde uyarı çıkar ve ayarlar açılır.
 - Büyük yerel model isteğe bağlı; bu Mac'te (Intel + RX 580) çalıştırılmayacak.
 - Yerelde istem seçilen dilden İngilizceye çevrilir.
@@ -22,7 +22,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 | 2 | Cloudflare üretimi ve çevirisi, anahtar sihirbazı (anahtar sistem anahtar zincirinde) | Sonnet 5.5 | high | bitti |
 | 2.5 | Geri bildirim: ayarlar sayfası, logo, odak/kısayol/sürükleme düzeltmeleri, daha iyi model ve istem | Sonnet 5.5 | high | bitti |
 | 3 | Yerel model testi, motor, indirme/silme, çeviri (candle + opus-mt) | Opus 5.5 | high | bitti (Intel'de CPU) |
-| 3.5 | Kaynaklar: Gemini, OpenAI ve diğer API'ler, çoklu anahtar, öncelik sırası, geliştirici seçenekleri | Opus 5.5 | high | |
+| 3.5 | Kaynaklar: Gemini, OpenAI, Hugging Face, çoklu anahtar, öncelik sırası, geliştirici seçenekleri | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda) |
 | 4 | İlk açılış: dil, donanım taraması, öneri, öncelik (ayarlar ve kısayol kaydedici 2.5'te yapıldı) | Opus 5.5 | medium | |
 | 5 | Paketleme: macOS ve Windows kurulum dosyaları | Sonnet 5.5 | medium | |
 
@@ -69,6 +69,19 @@ Faz 3 kararları:
 - İndirme: adresler commit'e sabit, `.part` ile kaldığı yerden sürer, sha256 ve boyut sınanır, iptal edilebilir. Silme iki tıklama ister ("Sil" → "Silinsin mi?"). Ayarlar'da üç satır: büyük yerel, küçük yerel, yerel çeviri.
 - Denendi: motor uçtan uca (Rust testi, gerçek dosyalarla), çeviri örnekleri, ayarlar satırları açık/koyu temada (tarayıcı önizlemesi), Windows `cargo check`. Uygulama içinde yerel üretim ve indirme düğmeleri kullanıcı tarafından denenmedi.
 
+Faz 3.5 kararları:
+- Sağlayıcılar: Gemini, OpenAI, Cloudflare, Hugging Face (kullanıcı seçimi; Together, fal, Replicate, Stability, Pollinations eklenmedi). Modeller ve fiyatlar 2026-12-08'de resmi belgelerden doğrulandı:
+  - Gemini `generateContent`, anahtar `x-goog-api-key` başlığında. Görsel: `gemini-nano-banana-2.1` → `gemini-3.1-flash-lite-image` → `gemini-3.1-flash-image` (ad tanınmazsa sıradaki), 1:1, `1K`; 1K görsel $0,034 (flash-image $0,067). Görsel çıktının ücretsiz katmanı yok. Metin: `gemini-3.5-flash-lite` (ücretsiz katmanı var), yedek `gemini-3.1-flash-lite`. `gemini-2.5-flash-image` 15 Mart 2027'de kapanıyor.
+  - OpenAI `/v1/images/generations`: `gpt-image-2.6-flare` → `gpt-image-2.5-flare` → `gpt-image-2`, 1024², 512p ve altında `low` (~$0,006-0,008), üstünde `medium`, jpeg. Metin: `gpt-5-nano` ($0,05/$0,40 1M jeton), `reasoning_effort: minimal` (tanınmazsa ayarsız). Görseller kuruluş doğrulaması isteyebilir.
+  - Hugging Face: FLUX.1 schnell, fal.ai üzerinden yönlendirici kuyruğu (`router.huggingface.co/fal-ai/fal-ai/flux/schnell?_subdomain=queue`, huggingface.js'teki gibi; anahtar yalnız yönlendiriciye gider). ~$0,003/megapiksel. Ücretsiz hesapta aylık kredi yok, PRO'da $2. HF'nin kendi çevirisi yok.
+- Çeviri (soru 3): Gemini ve OpenAI görsel modelleri Türkçeyi anlar; zenginleştirme kapalıysa istem olduğu gibi gider, açıksa kendi metin modelleri yazar. Cloudflare kendi gemma'sıyla. Hugging Face için sıradaki anahtarlı metin modeli, yoksa yerel çeviri. Yerel üretimde önce opus-mt (internete çıkılmaz).
+- Anahtarlar (soru 4-5): bütün sağlayıcılar anahtar zincirinde tek kayıtta (`com.kipic.desktop` / `keys`, JSON); Faz 2'nin `cloudflare` kaydı ilk okumada taşınıp silinir. Bir sağlayıcıya birden fazla anahtar; sırayla denenir. Kota dolunca anahtar yenilenme anına kadar atlanır (Cloudflare 00:00 UTC, Gemini günlük ~08:00 UTC, dakikalık `retryDelay`, OpenAI/HF kredi 1 sa, yoğunluk `Retry-After`); geçersiz anahtar 1 sa. Bu bilgi `limits.json`'da (yalnız anahtar kimliği), uygulama kapansa da kalır. Arayüze yalnız son 4 karakter gider. Eklerken ücretsiz bir istekle sınanır (model listesi, whoami; Cloudflare'de küçük çeviri).
+- Arayüz: Ayarlar'ın sol altında "Geliştirici seçenekleri" (eski "Cloudflare anahtarı…" yerine) aynı panelde ayrı sayfa açar: üstte sürüklenebilir öncelik çipleri (FLIP animasyonu, ok tuşlarıyla da taşınır; anahtarsız çip soluk), altta her sağlayıcı için anahtar listesi, `+` yeni alan açar, kırmızımsı `−` iki tıklamayla siler. Ücretli sağlayıcıda sarımsı `$` (soru 6). "Yerel" tek çip: büyük kuruluysa büyük, değilse küçük; büyük hata verirse küçük.
+- Kurulum uyarısı (soru 7): ilk açılış minimal. Ne anahtar ne model varken ayar düğmesinde turuncu nokta, model satırlarında, geliştirici seçeneklerinde ve sağlayıcı başlıklarında turuncu `!`; üretime basınca panel titrer ve ayarlar açılır. Bir kaynak kurulunca işaretler kaybolur, silinirse geri gelir. Anahtarlar kotadaysa uyarı değil kota bildirimi çıkar.
+- Sil düğmeleri kırmızımsı, üzerine gelince tam kırmızı; "Silinsin mi?" onayı kaldı.
+- Denendi: Rust testleri (hata sınıflandırma, kota anları, sıra normalleştirme, anahtarın arayüze gitmemesi), Windows `cargo check`, tarayıcı önizlemesinde açık/koyu tema, sürükle bırak, uyarı akışı (`?bos` ile boş durum). Gerçek Gemini/OpenAI/HF anahtarıyla denenmedi (anahtar yok). Windows tarafında yeni platforma özgü kod yok; yalnız derlendi, çalıştırılmadı.
+- Henüz denenmedi (kullanıcı): uygulama içinde küçük yerel üretim ve indirme düğmeleri, geliştirici seçenekleri ve Cloudflare anahtarının taşınması, açık panele başka uygulamadan tıklayınca yapıştırma, açılış yanıp sönmesi. Bilgisayar kullanımı aracı KIPic.app'i göremiyor.
+
 Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Store'a uygun değil), genişlik 520. 1 görsel tam, 2-3 tek sıra, 4 iki sıra. Esc önce görselleri kapatır, sonra gizler.
 
 ## Riskler
@@ -77,6 +90,7 @@ Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Sto
 - opus-mt deyimleri düz çevirir ("kel alaka").
 - Cmd+Shift+P, VS Code ve Firefox kısayollarıyla çakışır.
 - Windows tarafı bu makinede denenemez.
+- Gemini/OpenAI model adları ve hata gövdeleri belgelerden yazıldı, gerçek anahtarla sınanmadı; ad tanınmazsa sıradaki modele geçilir. Gemini günlük yenilenmesi yaz saatinde 1 sa geç hesaplanır (08:00 UTC sabit).
 - Erişilebilirlik izni: imzasız paket listede görünse de izin almıyor. Sertifika yoksa geçici imza kullanılır ve izin her derlemede yeniden verilir (gerekirse `tccutil reset Accessibility com.kipic.desktop`). `npm run app` terminalden açıldığında izni terminal uygulaması taşır. Dağıtım (Faz 5) için bu yerel sertifika yetmez.
 - Faz 3'ün büyük yerel modeli (FLUX.2 klein 4B) şu an Cloudflare'de kullanılan modelle aynı; yerelde daha güzel sonuç beklenmemeli.
 - Cmd+V, ANSI V konumundaki tuşla (kod 9) gönderiliyor; Dvorak gibi düzenlerde yanlış harfe denk gelebilir.

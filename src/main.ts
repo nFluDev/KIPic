@@ -13,6 +13,7 @@ type Settings = {
   enrich: boolean;
   closeOnBlur: boolean;
   tray: boolean;
+  order: string[];
 };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -22,7 +23,7 @@ const text = $<HTMLTextAreaElement>("text");
 const stage = $("stage");
 const grid = $("grid");
 const toast = $("toast");
-const keys = $<HTMLFormElement>("keys");
+const dev = $<HTMLFormElement>("dev");
 const prefs = $<HTMLFormElement>("prefs");
 const gear = $<HTMLButtonElement>("gear");
 const go = form.querySelector<HTMLButtonElement>(".go")!;
@@ -33,6 +34,7 @@ const TEXT_MAX = 136; // altı satır; sonrası kayar
 const defaults: Settings = {
   theme: "auto", count: 1, shortcut: "Super+Shift+P", resolution: 512,
   keep: 5, enrich: true, closeOnBlur: false, tray: true,
+  order: ["gemini", "openai", "cloudflare", "huggingface", "local"],
 };
 const settings: Settings = isTauri()
   ? await invoke<Settings>("get_settings")
@@ -101,7 +103,7 @@ function fit(stageHeight: number, instant = false) {
 // Kareler boş hücre bırakmaz: 1 tam, 2 ve 3 tek sıra, 4 iki sıra.
 const stageHeightFor = (n: number) => Math.round(n === 2 ? WIDTH / 2 : n === 3 ? WIDTH / 3 : WIDTH);
 let shown = 0;
-// Görsellerin yerinde açılan sayfa: ayarlar ya da anahtar sihirbazı.
+// Görsellerin yerinde açılan sayfa: ayarlar ya da geliştirici seçenekleri.
 let sheet: HTMLFormElement | null = null;
 const stageHeight = () => (sheet ? sheet.offsetHeight : shown ? stageHeightFor(shown) : 0);
 
@@ -131,7 +133,7 @@ function openSheet(next: HTMLFormElement) {
   next.hidden = false;
   next.inert = false;
   grid.hidden = true;
-  gear.setAttribute("aria-expanded", String(next === prefs));
+  gear.setAttribute("aria-expanded", String(next === prefs || next === dev));
   hush();
   fit(stageHeight());
 }
@@ -143,8 +145,8 @@ function closeSheet(instant = false) {
   sheet = null;
   old.inert = true;
   gear.setAttribute("aria-expanded", "false");
-  if (old === keys) {
-    token.value = "";
+  if (old === dev) {
+    resetNewKeys();
     resume = false;
   }
   const done = () => {
@@ -286,6 +288,7 @@ async function download(id: string) {
     if (id !== "tr" && !engine.ready && engine.downloadable) await invoke("download_model", { id: "engine" });
     await invoke("download_model", { id });
     await refreshModels();
+    void refreshSources();
     say(id === "tr" || engine.ready ? "Model hazır" : "Model hazır · yerel motor bu Mac'te yok", 3200);
   } catch (e) {
     await refreshModels();
@@ -319,6 +322,7 @@ modelRows.forEach((row) => {
       say(`Silinemedi: ${e}`, 3200);
     }
     await refreshModels();
+    void refreshSources();
   });
 });
 
@@ -330,7 +334,7 @@ if (isTauri()) {
     drawModel(payload.id);
   });
 }
-gear.addEventListener("click", () => (sheet === prefs ? closeSheet() : openSettings()));
+gear.addEventListener("click", () => (sheet === prefs || sheet === dev ? closeSheet() : openSettings()));
 
 let recording = false;
 function stopRecording() {
@@ -369,7 +373,8 @@ window.addEventListener(
 );
 
 $("quit").addEventListener("click", () => void invoke("quit"));
-$("keyButton").addEventListener("click", () => void openKeys());
+$("devButton").addEventListener("click", () => void openDev());
+$("devBack").addEventListener("click", openSettings);
 
 // ---- Görsel kartları ----
 
@@ -544,14 +549,31 @@ function card(src: string, prompt: string, english: string, source: Source) {
 
 // ---- Üretim ----
 
-type Failure = { kind: "key" | "quota" | "network" | "other"; message: string };
-type Source = "large" | "small" | "cloudflare";
-const sourceNames: Record<Source, string> = { large: "büyük yerel", small: "küçük yerel", cloudflare: "Cloudflare" };
+type Failure = { kind: "key" | "quota" | "network" | "setup" | "other"; message: string };
+type Source = "gemini" | "openai" | "cloudflare" | "huggingface" | "large" | "small";
+const sourceNames: Record<Source, string> = {
+  gemini: "Gemini", openai: "OpenAI", cloudflare: "Cloudflare", huggingface: "Hugging Face",
+  large: "büyük yerel", small: "küçük yerel",
+};
 const failure = (e: unknown): Failure =>
   typeof e === "object" && e !== null && "kind" in e ? (e as Failure) : { kind: "other", message: String(e) };
 
+// Görsel üretilemeyecekse panel titrer ve ayarlar açılır; uyarı işaretleri yol gösterir.
+function shake() {
+  form.classList.remove("shake");
+  void form.offsetWidth; // animasyonu baştan başlat
+  form.classList.add("shake");
+}
+function needSetup(message = "Görsel için bir API anahtarı ya da yerel model gerekli") {
+  shake();
+  if (sheet !== prefs && sheet !== dev) openSettings();
+  say(message, 4200);
+}
+
 function report(error: Failure) {
-  if (error.kind === "key") void openKeys(true);
+  void refreshSources();
+  if (error.kind === "setup") return needSetup(error.message);
+  if (error.kind === "key") void openDev(true);
   say(error.message, 4200);
 }
 
@@ -593,54 +615,317 @@ async function generate(prompt: string) {
   }
 }
 
-// ---- Anahtar sihirbazı ----
+// ---- Kaynaklar: öncelik çipleri ve uyarı işaretleri ----
 
-const account = $<HTMLInputElement>("account");
-const token = $<HTMLInputElement>("token");
-const forget = $<HTMLButtonElement>("forget");
-const saveButton = keys.querySelector<HTMLButtonElement>(".save")!;
-let resume = false; // anahtar üretim sırasında istendiyse, kaydedince üretim sürer
+type Slot = { id: string; name: string; paid: boolean; configured: boolean; ready: boolean };
+type KeyView = { id: string; tail: string; account: string | null; paused: "quota" | "invalid" | null; until: number | null };
+type ProviderView = { id: string; name: string; paid: boolean; keys: KeyView[] };
 
-async function openKeys(prompted = false) {
-  resume = prompted;
-  if (sheet === keys) return;
-  openSheet(keys);
-  const saved = await invoke<string | null>("key_account").catch(() => null);
-  account.value ||= saved ?? "";
-  forget.hidden = !saved;
-  (account.value ? token : account).focus();
+let sources: { slots: Slot[]; configured: boolean } = { slots: [], configured: true };
+const orderList = $<HTMLOListElement>("order");
+const providersBox = $("providers");
+
+// Tarayıcı önizlemesinde örnek anahtarlar; `?bos` ile hiçbir şey kurulu değilmiş gibi.
+const empty = new URLSearchParams(location.search).has("bos");
+const providerNames: Record<string, string> = { gemini: "Gemini", openai: "OpenAI", cloudflare: "Cloudflare", huggingface: "Hugging Face" };
+const sampleProviders: ProviderView[] = Object.entries(providerNames).map(([id, name]) => ({
+  id, name, paid: id !== "cloudflare",
+  keys: empty ? [] : id === "gemini"
+    ? [{ id: "a1", tail: "Q7xk", account: null, paused: "quota", until: Date.now() / 1000 + 5 * 3600 },
+       { id: "a2", tail: "m2Pa", account: null, paused: null, until: null }]
+    : id === "cloudflare" ? [{ id: "c1", tail: "9fQe", account: "0123456789abcdef0123456789abcdef", paused: null, until: null }] : [],
+}));
+if (empty) sampleModels.forEach((m) => { m.installed = false; m.downloading = false; m.done = 0; });
+
+function previewSources() {
+  const slots = settings.order.map((id): Slot => {
+    if (id === "local") {
+      const large = sampleModels.find((m) => m.id === "large")!.installed;
+      const small = sampleModels.find((m) => m.id === "small")!.installed;
+      return { id, name: large ? "Büyük yerel" : small ? "Küçük yerel" : "Yerel", paid: false, configured: large || small, ready: large || small };
+    }
+    const p = sampleProviders.find((p) => p.id === id)!;
+    return { id, name: p.name, paid: p.paid, configured: p.keys.length > 0, ready: p.keys.some((k) => !k.paused) };
+  });
+  return { slots, configured: slots.some((s) => s.configured) };
 }
 
-keys.addEventListener("submit", async (e) => {
+async function refreshSources() {
+  sources = isTauri() ? await invoke<typeof sources>("sources_state").catch(() => sources) : previewSources();
+  // Hiçbir kaynak yoksa ilgili yerlerde turuncu ünlem; biri kurulunca kaybolur.
+  panel.classList.toggle("needs", !sources.configured);
+  drawOrder();
+}
+
+function drawOrder() {
+  if (dragging) return;
+  orderList.replaceChildren(...sources.slots.map((slot) => {
+    const chip = document.createElement("li");
+    chip.className = "src";
+    chip.tabIndex = 0;
+    chip.dataset.id = slot.id;
+    chip.classList.toggle("off", !slot.configured);
+    chip.classList.toggle("paused", slot.configured && !slot.ready);
+    chip.textContent = slot.name;
+    if (slot.paid) chip.append(paidMark());
+    chip.title = !slot.configured ? `${slot.name} · anahtar ya da model yok, atlanır`
+      : slot.ready ? `${slot.name} · hazır` : `${slot.name} · kota dolu, sıradakine geçilir`;
+    return chip;
+  }));
+}
+
+function paidMark() {
+  const b = document.createElement("b");
+  b.className = "paid";
+  b.textContent = "$";
+  b.title = "Ücretli";
+  return b;
+}
+
+const chips = () => [...orderList.children] as HTMLElement[];
+function saveOrder() {
+  settings.order = chips().map((c) => c.dataset.id!);
+  void save();
+}
+
+// Diğer çipler eski yerlerinden yenisine kayar (FLIP).
+function reorder(change: () => void, except?: HTMLElement) {
+  const others = chips().filter((c) => c !== except);
+  const before = new Map(others.map((c) => [c, c.getBoundingClientRect().left]));
+  change();
+  for (const c of others) {
+    const dx = before.get(c)! - c.getBoundingClientRect().left;
+    if (!dx) continue;
+    c.style.transition = "none";
+    c.style.translate = `${dx}px 0`;
+    void c.offsetWidth;
+    c.style.transition = "";
+    c.style.translate = "";
+  }
+}
+
+let dragging: HTMLElement | null = null;
+orderList.addEventListener("pointerdown", (e) => {
+  const chip = (e.target as Element).closest<HTMLElement>(".src");
+  if (!chip || e.button !== 0) return;
   e.preventDefault();
-  if (saveButton.disabled) return;
-  saveButton.disabled = true;
-  say("Anahtar sınanıyor…", 60_000);
+  chip.focus();
+  const grab = e.clientX - chip.getBoundingClientRect().left;
+  const listLeft = () => orderList.getBoundingClientRect().left;
+  let moved = false;
+  // Dinleyiciler pencerede: çip DOM'da yer değiştirince işaretçi yakalaması düşer.
+  const move = (m: PointerEvent) => {
+    if (!moved && Math.abs(m.clientX - e.clientX) < 3) return;
+    if (!moved) {
+      moved = true;
+      dragging = chip;
+      chip.classList.add("lifted");
+    }
+    const width = chip.offsetWidth;
+    const min = listLeft();
+    const max = min + orderList.clientWidth - width;
+    const left = Math.max(min, Math.min(max, m.clientX - grab));
+    const center = left + width / 2;
+    // Komşunun ortası geçilince yer değişir.
+    const mid = (c: HTMLElement) => listLeft() + c.offsetLeft + c.offsetWidth / 2;
+    for (;;) {
+      const next = chip.nextElementSibling as HTMLElement | null;
+      const prev = chip.previousElementSibling as HTMLElement | null;
+      if (next && center > mid(next)) reorder(() => next.after(chip), chip);
+      else if (prev && center < mid(prev)) reorder(() => prev.before(chip), chip);
+      else break;
+    }
+    chip.style.translate = `${left - (listLeft() + chip.offsetLeft)}px 0`;
+  };
+  const up = () => {
+    removeEventListener("pointermove", move);
+    removeEventListener("pointerup", up);
+    removeEventListener("pointercancel", up);
+    if (!moved) return;
+    chip.classList.remove("lifted");
+    chip.style.translate = "";
+    dragging = null;
+    saveOrder();
+  };
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", up);
+  addEventListener("pointercancel", up);
+});
+orderList.addEventListener("keydown", (e) => {
+  const chip = (e.target as Element).closest<HTMLElement>(".src");
+  const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+  if (!chip || !step) return;
+  e.preventDefault();
+  const sibling = (step > 0 ? chip.nextElementSibling : chip.previousElementSibling) as HTMLElement | null;
+  if (!sibling) return;
+  reorder(() => (step > 0 ? sibling.after(chip) : sibling.before(chip)));
+  chip.focus();
+  saveOrder();
+});
+
+// ---- Geliştirici seçenekleri: anahtarlar ----
+
+const plusIcon = icon("M12 5v14M5 12h14");
+let providers: ProviderView[] = [];
+let resume = false; // anahtar üretim sırasında istendiyse, eklenince üretim sürer
+
+const clock = (until: number) => {
+  const d = new Date(until * 1000);
+  const time = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? time : `yarın ${time}`;
+};
+
+function keyRow(provider: string, key: KeyView) {
+  const li = document.createElement("li");
+  li.className = "key";
+  const mask = document.createElement("span");
+  mask.className = "mask";
+  mask.textContent = key.account ? `${key.account.slice(0, 6)}… · •••• ${key.tail}` : `•••• ${key.tail}`;
+  const state = document.createElement("span");
+  state.className = "state";
+  if (key.paused === "quota" && key.until) state.textContent = `kota doldu · ${clock(key.until)}`;
+  else if (key.paused === "invalid") state.textContent = "geçersiz";
+  state.dataset.paused = key.paused ?? "";
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "remove";
+  remove.setAttribute("aria-label", `•••• ${key.tail} anahtarını sil`);
+  remove.innerHTML = `<span>Silinsin mi?</span>${icon("M6 12h12")}`;
+  remove.addEventListener("click", () => void removeKey(provider, key.id, remove));
+  li.append(mask, state, remove);
+  return li;
+}
+
+function providerBlock(p: ProviderView) {
+  const el = document.createElement("section");
+  el.className = "prov";
+  el.dataset.provider = p.id;
+  el.innerHTML = `
+    <div class="prov-head">
+      <span class="prov-name"></span>
+      <button type="button" class="link where">Nereden alırım?</button>
+      <button type="button" class="add" title="Anahtar ekle">${plusIcon}</button>
+    </div>
+    <ul class="key-list"></ul>
+    <div class="new-key" hidden>
+      ${p.id === "cloudflare" ? `<input name="account" placeholder="Hesap kimliği" aria-label="Cloudflare hesap kimliği" autocomplete="off" autocapitalize="off" spellcheck="false">` : ""}
+      <input name="token" type="password" placeholder="API anahtarı" aria-label="${p.name} API anahtarı" autocomplete="off">
+      <button type="button" class="save">Ekle</button>
+    </div>`;
+  const name = el.querySelector(".prov-name")!;
+  name.textContent = p.name;
+  if (p.paid) name.append(paidMark());
+  const warn = Object.assign(document.createElement("i"), { className: "warn", textContent: "!" });
+  warn.title = "Görsel için bir API anahtarı ya da yerel model gerekli";
+  name.append(warn);
+  el.querySelector(".add")!.setAttribute("aria-label", `${p.name} anahtarı ekle`);
+  el.querySelector(".key-list")!.append(...p.keys.map((k) => keyRow(p.id, k)));
+  const row = el.querySelector<HTMLElement>(".new-key")!;
+  el.querySelector(".add")!.addEventListener("click", () => toggleNewKey(row));
+  el.querySelector(".where")!.addEventListener("click", () => {
+    if (isTauri()) void invoke("open_key_page", { provider: p.id }).catch((e) => say(failure(e).message, 4200));
+  });
+  row.querySelector(".save")!.addEventListener("click", () => void addKey(p.id, row));
+  row.querySelectorAll("input").forEach((input) =>
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); void addKey(p.id, row); }
+    }));
+  return el;
+}
+
+function toggleNewKey(row: HTMLElement, open = row.hidden === true) {
+  row.hidden = !open;
+  row.closest(".prov")!.querySelector(".add")!.classList.toggle("open", open);
+  if (open) row.querySelector("input")!.focus();
+  fit(stageHeight());
+}
+
+function resetNewKeys() {
+  providersBox.querySelectorAll<HTMLElement>(".new-key").forEach((row) => {
+    row.hidden = true;
+    row.querySelectorAll("input").forEach((i) => (i.value = ""));
+  });
+  providersBox.querySelectorAll(".add.open").forEach((b) => b.classList.remove("open"));
+}
+
+function drawProvider(p: ProviderView) {
+  const i = providers.findIndex((x) => x.id === p.id);
+  if (i >= 0) providers[i] = p;
+  const list = providersBox.querySelector(`[data-provider="${p.id}"] .key-list`);
+  list?.replaceChildren(...p.keys.map((k) => keyRow(p.id, k)));
+}
+
+async function openDev(prompted = false) {
+  resume = prompted;
+  if (sheet !== dev) openSheet(dev);
+  providers = isTauri() ? await invoke<ProviderView[]>("keys_list").catch((e) => (say(failure(e).message, 4200), [])) : sampleProviders;
+  providersBox.replaceChildren(...providers.map(providerBlock));
+  await refreshSources();
+  fit(stageHeight());
+  if (prompted) providersBox.querySelector<HTMLElement>(".add")?.focus();
+}
+
+async function addKey(provider: string, row: HTMLElement) {
+  const button = row.querySelector<HTMLButtonElement>(".save")!;
+  if (button.disabled) return;
+  const token = row.querySelector<HTMLInputElement>("[name=token]")!;
+  const account = row.querySelector<HTMLInputElement>("[name=account]");
+  button.disabled = true;
+  button.textContent = "Sınanıyor…";
   try {
-    await invoke("save_key", { account: account.value, token: token.value });
+    const view = isTauri()
+      ? await invoke<ProviderView>("key_add", { provider, token: token.value, account: account?.value ?? null })
+      : (() => {
+          const p = sampleProviders.find((x) => x.id === provider)!;
+          p.keys.push({ id: String(Math.random()), tail: token.value.trim().slice(-4) || "abcd", account: account?.value || null, paused: null, until: null });
+          return p;
+        })();
+    drawProvider(view);
+    toggleNewKey(row, false);
+    row.querySelectorAll("input").forEach((i) => (i.value = ""));
+    await refreshSources();
     const again = resume && text.value.trim();
-    closeSheet();
-    say("Anahtar kaydedildi");
-    if (again) void generate(again);
+    say("Anahtar eklendi");
+    if (again) {
+      closeSheet();
+      void generate(again);
+    }
   } catch (e) {
     say(failure(e).message, 4200);
+    token.focus();
   } finally {
-    saveButton.disabled = false;
+    button.disabled = false;
+    button.textContent = "Ekle";
   }
-});
-forget.addEventListener("click", async () => {
+}
+
+// Silme iki tıklama ister; 3 sn içinde onaylanmazsa vazgeçilir.
+let removeTimer = 0;
+async function removeKey(provider: string, id: string, button: HTMLButtonElement) {
+  if (button.dataset.state !== "confirm") {
+    providersBox.querySelectorAll<HTMLElement>(".remove[data-state=confirm]").forEach((b) => (b.dataset.state = ""));
+    button.dataset.state = "confirm";
+    clearTimeout(removeTimer);
+    removeTimer = window.setTimeout(() => (button.dataset.state = ""), 3000);
+    return;
+  }
+  clearTimeout(removeTimer);
   try {
-    await invoke("delete_key");
-    account.value = token.value = "";
-    closeSheet();
+    const view = isTauri()
+      ? await invoke<ProviderView>("key_remove", { provider, id })
+      : (() => {
+          const p = sampleProviders.find((x) => x.id === provider)!;
+          p.keys = p.keys.filter((k) => k.id !== id);
+          return p;
+        })();
+    drawProvider(view);
+    fit(stageHeight());
+    await refreshSources();
     say("Anahtar silindi");
   } catch (e) {
     say(failure(e).message, 4200);
   }
-});
-$("where").addEventListener("click", () => {
-  void invoke("open_dashboard").catch((e) => say(failure(e).message, 4200));
-});
+}
 
 // ---- Panel ----
 
@@ -649,11 +934,10 @@ form.addEventListener("submit", (e) => {
   if (go.disabled) return;
   const prompt = text.value.trim();
   if (!prompt) {
-    form.classList.remove("shake");
-    void form.offsetWidth; // animasyonu baştan başlat
-    form.classList.add("shake");
+    shake();
     return text.focus();
   }
+  if (!sources.configured) return needSetup();
   if (!isTauri()) return say("Yalnız uygulamada çalışır");
   closeSheet();
   void generate(prompt);
@@ -685,7 +969,7 @@ panel.addEventListener("mousedown", (e) => {
   if (e.button !== 0 || !isTauri()) return;
   const target = e.target as Element;
   // Alanlarda ve yazılı metinde sürükleme, metin seçmek içindir.
-  if (target.closest("input, select") || (target === text && text.value)) return;
+  if (target.closest("input, select, .order") || (target === text && text.value)) return;
   const move = (m: MouseEvent) => {
     if (Math.hypot(m.screenX - e.screenX, m.screenY - e.screenY) < 4) return;
     stop();
@@ -715,8 +999,8 @@ if (isTauri()) {
   void getCurrentWindow().onFocusChanged(({ payload: focused }) => {
     // Güvence: odaktaki panel saydam kalmasın.
     if (focused && !leaving && panel.classList.contains("away")) appear();
-    // Sihirbaz açıkken kapanmaz: anahtar tarayıcıdan kopyalanacak.
-    if (!focused && settings.closeOnBlur && !away && !busy && !recording && sheet !== keys) void dismiss();
+    // Geliştirici seçenekleri açıkken kapanmaz: anahtar tarayıcıdan kopyalanacak.
+    if (!focused && settings.closeOnBlur && !away && !busy && !recording && sheet !== dev) void dismiss();
   });
 }
 panel.addEventListener("animationend", (e) => {
@@ -724,5 +1008,6 @@ panel.addEventListener("animationend", (e) => {
 });
 
 await document.fonts.ready;
+await refreshSources();
 autosize();
 appear();

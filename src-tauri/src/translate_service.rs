@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use tauri::AppHandle;
 
-use crate::cloudflare::{fail, Failure, Kind};
+use crate::net::{fail, Failure, Kind};
 use crate::local_translate::Translator;
 use crate::models;
 

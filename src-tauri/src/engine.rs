@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 use tokio::sync::Mutex;
 
-use crate::cloudflare::{fail, Failure, Kind};
+use crate::net::{fail, Failure, Kind};
 use crate::models::{self, Package};
 
 /// Boşta kalan sunucu bu süre sonra kapanır (bellek ve ekran kartı belleği boşalsın).

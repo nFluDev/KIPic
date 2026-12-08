@@ -16,6 +16,22 @@ pub struct Settings {
     pub close_on_blur: bool,
     /// Menü çubuğu / tepsi simgesi görünsün mü.
     pub tray: bool,
+    /// Kaynak önceliği: sağlayıcı kimlikleri ve "local".
+    pub order: Vec<String>,
+}
+
+/// Varsayılan öncelik: API'ler önce, yerel en son.
+pub const DEFAULT_ORDER: [&str; 5] = ["gemini", "openai", "cloudflare", "huggingface", "local"];
+
+/// Bilinmeyenler atılır, tekrarlar silinir, eksikler sona eklenir.
+fn normalize(order: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in order.iter().map(String::as_str).chain(DEFAULT_ORDER) {
+        if DEFAULT_ORDER.contains(&id) && !out.iter().any(|o| o == id) {
+            out.push(id.to_string());
+        }
+    }
+    out
 }
 
 impl Default for Settings {
@@ -30,6 +46,7 @@ impl Default for Settings {
             enrich: true,
             close_on_blur: false,
             tray: true,
+            order: DEFAULT_ORDER.map(String::from).to_vec(),
         }
     }
 }
@@ -40,18 +57,35 @@ fn path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 pub fn load(app: &AppHandle) -> Settings {
-    path(app)
+    let mut settings: Settings = path(app)
         .ok()
         .and_then(|p| fs::read_to_string(p).ok())
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    settings.order = normalize(&settings.order);
+    settings
 }
 
 pub fn store(app: &AppHandle, settings: &Settings) -> Result<(), String> {
+    let mut settings = settings.clone();
+    settings.order = normalize(&settings.order);
+    let settings = &settings;
     let path = path(app)?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
     fs::write(path, json).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn order_is_normalized() {
+        let given = ["local", "x", "gemini", "local"].map(String::from);
+        assert_eq!(normalize(&given), ["local", "gemini", "openai", "cloudflare", "huggingface"]);
+        assert_eq!(normalize(&[]), DEFAULT_ORDER);
+    }
 }

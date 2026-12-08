@@ -18,6 +18,7 @@
           <button type="button" role="radio" data-value="4">4</button>
         </div>
         <button type="button" class="icon" id="gear" aria-label="Ayarlar" title="Ayarlar" aria-expanded="false">
+          <i class="warn dot" aria-hidden="true"></i>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
         </button>
         <button type="submit" class="icon go" aria-label="Üret" title="Üret">
@@ -36,21 +37,22 @@
           <label>İstemi zenginleştir <input type="checkbox" name="enrich" role="switch"></label>
           <label>Odak gidince kapat <input type="checkbox" name="closeOnBlur" role="switch"></label>
           <label>Menü çubuğu simgesi <input type="checkbox" name="tray" role="switch"></label>
-          <div data-model="large">Büyük yerel model <button type="button" class="chip model"></button></div>
-          <div data-model="small">Küçük yerel model <button type="button" class="chip model"></button></div>
+          <div data-model="large"><span>Büyük yerel model <i class="warn" title="Görsel için bir model ya da API anahtarı gerekli">!</i></span> <button type="button" class="chip model"></button></div>
+          <div data-model="small"><span>Küçük yerel model <i class="warn" title="Görsel için bir model ya da API anahtarı gerekli">!</i></span> <button type="button" class="chip model"></button></div>
           <div data-model="tr">Yerel çeviri <button type="button" class="chip model"></button></div>
           <div>
-            <button type="button" class="link" id="keyButton">Cloudflare anahtarı…</button>
+            <button type="button" class="link" id="devButton">Geliştirici seçenekleri <i class="warn" aria-hidden="true">!</i></button>
             <button type="button" class="link" id="quit">KIPic'ten çık</button>
           </div>
         </form>
-        <form class="sheet keys" id="keys" aria-label="Cloudflare anahtarı" hidden>
-          <input id="account" aria-label="Cloudflare hesap kimliği" placeholder="Cloudflare hesap kimliği" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <input id="token" type="password" aria-label="Cloudflare API anahtarı" placeholder="API anahtarı" autocomplete="off">
-          <div>
-            <button type="button" class="link" id="where">Nereden alırım?</button>
-            <button type="button" class="link" id="forget" hidden>Anahtarı sil</button>
-            <button type="submit" class="save">Kaydet</button>
+        <form class="sheet dev" id="dev" aria-label="Geliştirici seçenekleri" hidden>
+          <div class="order-row">
+            <span>Öncelik</span>
+            <ol class="order" id="order" aria-label="Kaynak önceliği · sürükle ya da ok tuşlarıyla taşı"></ol>
+          </div>
+          <div id="providers"></div>
+          <div class="foot">
+            <button type="button" class="link" id="devBack">‹ Ayarlar</button>
           </div>
         </form>
       </div>

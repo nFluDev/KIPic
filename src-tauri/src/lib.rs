@@ -1,7 +1,12 @@
 mod cloudflare;
 mod engine;
+mod gemini;
+mod huggingface;
+mod keys;
 mod local_translate;
 mod models;
+mod net;
+mod openai;
 mod paste;
 mod settings;
 mod shortcut;
@@ -232,6 +237,7 @@ pub fn run() {
             // Dock simgesi yok; uygulama menü çubuğunda yaşar.
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            keys::init(app.handle());
             tray(app)?;
             let saved = settings::load(app.handle());
             show_tray(app.handle(), saved.tray);
@@ -269,10 +275,11 @@ pub fn run() {
             models::download_model,
             models::cancel_download,
             models::delete_model,
-            cloudflare::key_account,
-            cloudflare::save_key,
-            cloudflare::delete_key,
-            cloudflare::open_dashboard
+            sources::sources_state,
+            keys::keys_list,
+            keys::key_add,
+            keys::key_remove,
+            keys::open_key_page
         ])
         .build(tauri::generate_context!())
         .expect("KIPic başlatılamadı")
