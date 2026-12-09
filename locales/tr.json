@@ -239,6 +239,7 @@
 
   "update.available": "Güncelleme var · {version}",
   "update.downloading": "Güncelleme iniyor · {percent}",
+  "update.install": "Kur",
   "update.installing": "Güncelleme kuruluyor…",
   "update.failed": "Güncelleme kurulamadı · yeniden dene",
 

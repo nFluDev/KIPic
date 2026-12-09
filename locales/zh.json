@@ -239,6 +239,7 @@
 
   "update.available": "有可用更新 · {version}",
   "update.downloading": "正在下载更新 · {percent}",
+  "update.install": "安装",
   "update.installing": "正在安装更新…",
   "update.failed": "更新失败 · 重试",
 

@@ -239,6 +239,7 @@
 
   "update.available": "Update verfügbar · {version}",
   "update.downloading": "Update wird geladen · {percent}",
+  "update.install": "Installieren",
   "update.installing": "Update wird installiert…",
   "update.failed": "Update fehlgeschlagen · erneut versuchen",
 

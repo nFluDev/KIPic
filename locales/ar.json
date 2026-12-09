@@ -239,6 +239,7 @@
 
   "update.available": "يتوفر تحديث · {version}",
   "update.downloading": "جارٍ تنزيل التحديث · {percent}",
+  "update.install": "تثبيت",
   "update.installing": "جارٍ تثبيت التحديث…",
   "update.failed": "تعذّر التحديث · أعد المحاولة",
 

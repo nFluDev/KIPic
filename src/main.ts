@@ -806,6 +806,25 @@ function appear() {
   }
   if (!sheet) text.focus();
   if (isTauri() && windowHeight) void keepOnScreen(windowHeight);
+  void announceUpdate();
+}
+
+// Yeni sürüm bulunduysa panel açılınca bir kez bildirilir; ayrıntı menü çubuğundaki satırda.
+// Tarayıcı önizlemesi: ?guncelleme
+let announced = "";
+async function announceUpdate() {
+  const version = isTauri()
+    ? await invoke<string | null>("update_pending").catch(() => null)
+    : new URLSearchParams(location.search).has("guncelleme") ? "0.2.2" : null;
+  if (!version || version === announced) return;
+  announced = version;
+  say(t("update.available", { version }), 8000, {
+    label: t("update.install"),
+    run: () => {
+      say(t("update.installing"), 8000);
+      if (isTauri()) void invoke("install_update");
+    },
+  });
 }
 
 const stamp = () => {

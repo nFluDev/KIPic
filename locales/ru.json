@@ -239,6 +239,7 @@
 
   "update.available": "Доступно обновление · {version}",
   "update.downloading": "Загрузка обновления · {percent}",
+  "update.install": "Установить",
   "update.installing": "Установка обновления…",
   "update.failed": "Не удалось обновить · повторить",
 

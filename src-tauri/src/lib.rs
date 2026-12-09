@@ -426,7 +426,9 @@ pub fn run() {
             keys::keys_list,
             keys::key_add,
             keys::key_remove,
-            keys::open_key_page
+            keys::open_key_page,
+            update::update_pending,
+            update::install_update
         ])
         .build(tauri::generate_context!())
         .unwrap_or_else(|e| panic!("{}: {e}", t!("error.start")));

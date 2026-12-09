@@ -239,6 +239,7 @@
 
   "update.available": "アップデートあり · {version}",
   "update.downloading": "アップデートをダウンロード中 · {percent}",
+  "update.install": "インストール",
   "update.installing": "アップデートをインストール中…",
   "update.failed": "アップデートに失敗 · 再試行",
 

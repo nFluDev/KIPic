@@ -113,7 +113,19 @@ pub fn relabel() {
     }
 }
 
-/// Menüdeki satıra tıklanınca: indir, kur, yeniden başlat. İlerleme satırın kendisinde.
+/// Bulunan ve henüz kurulmayan sürüm: panel açılınca bir kez "Güncelleme var · Kur" bildirimi
+/// için (menü çubuğu simgesi kapalıysa ya da menüye hiç bakılmıyorsa da görülsün).
+#[tauri::command]
+pub fn update_pending() -> Option<String> {
+    PENDING.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|p| !p.busy).map(|p| p.update.version.clone())
+}
+
+#[tauri::command]
+pub fn install_update(app: AppHandle) {
+    install(&app);
+}
+
+/// Menüdeki satıra (ya da paneldeki "Kur"a) tıklanınca: indir, kur, yeniden başlat. İlerleme satırın kendisinde.
 pub fn install(app: &AppHandle) {
     let (update, item) = {
         let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
