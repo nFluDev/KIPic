@@ -47,6 +47,6 @@ Bu makinede derlenemez. İki yol:
 - WebView2 yoksa kurulum indirir.
 - İmzasız: SmartScreen "Windows bilgisayarınızı korudu" der; "Ek bilgi" › "Yine de çalıştır".
 - Yerel motor pakette yok; ilk modelle iner (Vulkan sürümü).
-- Sistemle başlat: `HKCU\…\Run\KIPic`. Kaldırma bu kaydı silmez; kaldırmadan önce uygulamada kapatılmalı.
+- Sistemle başlat: `HKCU\…\Run\KIPic`. Kaldırma bu kaydı siler (`src-tauri/windows/kaldir.nsh`, denenmedi).
 
 Hiçbiri denenmedi; yalnız `cargo check --target x86_64-pc-windows-msvc` (llvm-rc taklidiyle) geçti.

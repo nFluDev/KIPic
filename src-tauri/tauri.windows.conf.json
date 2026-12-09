@@ -8,7 +8,8 @@
         "installMode": "currentUser",
         "languages": ["English", "Turkish", "German", "Spanish", "Russian", "Japanese", "SimpChinese", "Arabic"],
         "displayLanguageSelector": false,
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows/kaldir.nsh"
       }
     }
   }
