@@ -21,7 +21,27 @@ sh scripts/dagit.sh aarch64-apple-darwin  # Apple Silicon (rustup target add aar
 - En düşük sistem: macOS 12.
 
 ### İmza
-- Varsayılan geçici imza (`-`). Apple bunu tanımaz; indiren kişi ilk açılışta:
+`scripts/dagit.sh` sırayla şunlara bakar: `APPLE_SIGNING_IDENTITY` (Developer ID) › `KIPIC_CERT_P12` +
+`KIPIC_CERT_PASSWORD` (CI sırrı) › anahtar zincirinde "KIPic Release" › geçici imza (uyarıyla).
+
+**Sürüm sertifikası "KIPic Release"** (`sh scripts/surum-sertifika.sh`, bir kez):
+- Kendinden imzalı, 20 yıllık kod imzalama sertifikası. `.p12` ve parolası `~/.kipic/` altında, repoya girmez;
+  CI'a `KIPIC_CERT_P12` (base64) ve `KIPIC_CERT_PASSWORD` sırrı olarak verilir. Yedeğini sakla.
+- macOS Erişilebilirlik iznini uygulamanın kimliğine ve imzanın "belirlenmiş gereksinimine" (designated
+  requirement, DR) bağlar. Geçici imzada DR derlemenin özetidir (`cdhash H"…"`), her sürümde değişir ve izin düşer.
+  Aynı sertifikayla DR `identifier "com.kipic.desktop" and certificate leaf = H"…"` olur, sürümden sürüme aynı
+  kalır: güncellemeden sonra izin yerinde durur. Ölçüm (2026-12-09, aynı yöntemle "KIPic Yerel" sertifikası, iki ardışık
+  derleme; ikincide ikili farklı):
+  ```
+  1. designated => identifier "com.kipic.desktop" and certificate leaf = H"5b402a57…3c35e3"   CDHash=3f8e94d9…
+  2. designated => identifier "com.kipic.desktop" and certificate leaf = H"5b402a57…3c35e3"   CDHash=149bb8b5…
+  geçici imza: designated => cdhash H"80eb2d96…"   (her derlemede değişir)
+  ```
+- Sertifika kaybolur ya da yenilenirse DR değişir; kullanıcılar izni bir kez daha verir.
+- **Gatekeeper için hiçbir şey değiştirmez.** Apple bu sertifikayı tanımaz; ilk kurulumda aşağıdaki uyarı yine çıkar.
+  Güncelleme uygulamanın içinden indirildiği için karantina işareti almaz, sonraki sürümlerde uyarı çıkmaz.
+
+**Geçici imza** (`-`). Apple bunu tanımaz; indiren kişi ilk açılışta:
   1. DMG'yi açar, KIPic'i Uygulamalar'a sürükler, açar.
   2. "Apple, KIPic'in … doğrulayamadı" uyarısında Bitti'ye basar.
   3. Sistem Ayarları › Gizlilik ve Güvenlik › en altta "Yine de Aç".
@@ -31,6 +51,30 @@ sh scripts/dagit.sh aarch64-apple-darwin  # Apple Silicon (rustup target add aar
 - "KIPic Yerel" sertifikası (`npm run imza:kur`) yalnız bu Mac için; dağıtımda kullanılmaz.
 - Geçici imzada Erişilebilirlik izni her sürümde yeniden verilir (imza her derlemede değişir).
   Listede eski KIPic kalırsa: `tccutil reset Accessibility com.kipic.desktop`.
+
+### Güncelleme
+`tauri-plugin-updater` (minisign imzalı paket, `latest.json`).
+- **Anahtar:** `tauri signer generate` ile üretildi. Genel anahtar `src-tauri/tauri.conf.json` › `plugins.updater.pubkey`.
+  Özel anahtar repoya girmez: geliştiricide `~/.tauri/kipic-guncelleme.key`, CI'da `TAURI_SIGNING_PRIVATE_KEY`
+  (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Kaybolursa yayımlanmış sürümler yeni paketleri kabul etmez;
+  yedeğini sakla. `requireSignedVersion` açık: imza sürüm numarasına bağlı (eski bir paketi yeni sürüm diye sunmak olmaz);
+  `tauri build` bunu kendisi yazar (denendi: `trusted comment: … version:0.1.0`).
+- **Adres:** derlemede `KIPIC_UPDATE_URL` (ör. `https://github.com/<sahip>/<repo>/releases/latest/download/latest.json`).
+  Verilmezse uygulama hiç denetlemez (geliştirme derlemeleri böyle).
+- **Uygulama:** açılıştan 90 sn sonra, sonra saatte bir bakar; son denetimden 24 saat geçmediyse ağa çıkmaz
+  (`update.json`'da yalnız son denetim zamanı). Yeni sürüm varsa menü çubuğu menüsünün başında
+  "Güncelleme var · 0.x.y". Tıklanınca indirir (satırda yüzde), kurar, yeniden başlar; hata olursa satır
+  "yeniden dene" olur ve panel açıksa bildirim çıkar. Sormadan kurulmaz.
+- **Paket:** `TAURI_SIGNING_PRIVATE_KEY` (anahtarın içeriği ya da dosya yolu; `tauri build` `_PATH`'i okumaz) verilince `dagit.sh` `src-tauri/guncelleme.json` ile `createUpdaterArtifacts`
+  açar: `KIPic_<sürüm>_<mimari>.app.tar.gz` + `.sig` ve `latest.json` (`scripts/latest-json.py`). İndirme kökü
+  `KIPIC_RELEASE_URL`.
+- **Sürüm akışı (CI):** `.github/workflows/surum.yml`, `v*` etiketiyle: macOS Intel + Apple Silicon, Windows NSIS;
+  parçalar tek `latest.json` olur ve hepsi **taslak** GitHub sürümüne yüklenir. Taslak yayımlanınca
+  `releases/latest/download/latest.json` yeni sürümü gösterir. Denenmedi (repo henüz GitHub'da değil).
+- **Windows:** güncelleme NSIS kurulum dosyasının kendisi (`*-setup.exe` + `.sig`); eklenti kurucuyu
+  sessiz (passive) çalıştırır ve uygulama kapanıp yeniden açılır. Yalnız `cargo check` ile derlendi.
+- Tek kopya kilidi (`tauri-plugin-single-instance`) yeniden başlatmadan önce bırakılır; sistemle başlat kaydı
+  aynı yolu gösterdiği için değişmez (`login::refresh` yalnız yol farklıysa yazar).
 
 ### Sistemle başlat
 LaunchAgent (`~/Library/LaunchAgents/KIPic.plist`), `--autostart` bayrağıyla; panel görünmez.

@@ -7,11 +7,11 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 - Hedef: macOS ve Windows.
 - Kısayol: `Cmd+Shift+P` / `Win+Shift+P`, değiştirilebilir. En az bir Ctrl, Shift veya Cmd/Win gerekir; yalnız Shift + yazı tuşu kabul edilmez.
 - Tema: açık, koyu, otomatik.
-- Görsel kartı: sağ üstte kopyala, en sağda indir; karta tıklamak yapıştırır.
+- Görsel kartı: sağ üstte daha fazla, kopyala, indir; sol üstte sabitle; karta tıklamak yapıştırır, sürüklemek dışarı taşır.
 - Kaynaklar öncelik sırasıyla denenir: varsayılan Gemini > OpenAI > Cloudflare > Hugging Face > yerel; sıra geliştirici seçeneklerinden sürükle bırakla değişir. Anahtarı olmayan kaynak atlanır, kotası dolan anahtar/kaynak sıradakine bırakır, kota yenilenince öncelikli kaynağa dönülür.
 - Hiçbir model indirili gelmez. Anahtar da model de yoksa üretimde uyarı çıkar ve ayarlar açılır.
 - Büyük yerel model isteğe bağlı; bu Mac'te (Intel + RX 580) çalıştırılmayacak.
-- İstem hangi dilde yazılırsa yazılsın İngilizceye çevrilir; dil bu bilgisayarda algılanır. Yerel çeviri (opus-mt) yalnız Türkçeden; diğer diller için DeepL, anahtarlı metin modelleri ya da anahtarsız MyMemory.
+- İstem hangi dilde yazılırsa yazılsın İngilizceye çevrilir; dil bu bilgisayarda algılanır. Yerel çeviri (opus-mt) dil başına indirilir (Faz 6, docs/MODELLER.md); modeli olmayan dilde DeepL, anahtarlı metin modelleri ya da anahtarsız MyMemory.
 - Arayüz 8 dilde (en, tr, de, es, ru, ja, zh, ar); ilk açılışta sistem dili, desteklenmiyorsa İngilizce.
 - Ücret yok: gömülü anahtar yok, herkes kendi anahtarını girer.
 
@@ -27,6 +27,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 | 4 | İlk açılış: dil, donanım taraması, öneri, öncelik; sistemle başlat (ayarlar ve kısayol kaydedici 2.5'te yapıldı) | Opus 5.5 | medium | bitti (uygulama içi deneme kullanıcıda) |
 | 4.5 | Diller: arayüz, hatalar, tepsi menüsü ve loglar 8 dilde; ortak çeviri dosyaları | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda) |
 | 5 | Paketleme: macOS ve Windows kurulum dosyaları; her dilden çeviri (DeepL, MyMemory) | Opus 5.5 | medium | bitti (kurulu uygulama denemesi kullanıcıda; Windows denenmedi) |
+| 6 | Çok dilli yerel çeviri, görsel etkileşimleri (daha fazla, sabitle, sürükle), geçmiş, kota, yerinde güncelleme | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda; CI ve Windows denenmedi) |
 
 Faz 1 kararları:
 - Görsel arayüzde PNG'ye çevrilir (SVG dahil), Rust'a ham bayt olarak gider. macOS'ta panoya PNG + TIFF yazılır; Windows'ta arboard (CF_DIB).
@@ -131,7 +132,7 @@ Faz 5 kararları (paketleme, çeviri):
   - İndirme %100'e gelince düğme "Kuruluyor…" yazar (doğrulama/açma sürerken, durdurulamaz); Rust son baytta ilerlemeyi kesin gönderir.
   - Ücretsiz çeviri satırından (i) kalktı (adı yeterli).
   - DMG arka planı: sarımsı amber zemin, beyaz bulanık bokeh daireleri, beyaz noktalı ok (Finder etiket rengi açık/koyuda değiştiği için zemin etiket yerinde orta tonda).
-- Açık iş: yerel çeviri yalnız Türkçe (opus-mt-tr-en). İstek: bütün diller, mümkün olduğunca çok; küçük bir liste penceresinden dil seçip indirme/silme (yalnız simge düğmeleri). Opus için ayrı istem hazırlandı.
+- Yerel çeviri yalnız Türkçeydi; Faz 6'da çok dilli oldu.
   - Yerel model silme gerçekten diskten siler (`remove_dir_all`); motor için de aynı.
 - Çeviri (kullanıcı isteği): istemin dili whatlang ile yerelde algılanır. whatlang'in "güvenilir" eşiği kısa istemlerde geçilmediği için güven ≥ 0,5 kabul; altında sırayla yazı sistemi (Kiril → ru, Arap → ar, kana → ja, Han → zh; ipucu dili aynı yazıdaysa o), dile özgü harfler (ğ ı ş → tr, ñ → es, ß → de, ã õ → pt, ə → az), yaygın Latin dilleriyle ikinci algı, en son istem dili ayarı. "İstem dili" ayarı sonradan kaldırıldı; ipucu arayüz dili.
 - İngilizce algılanan istem çevrilmez (önceden istem dili İngilizceyse atlanıyordu). Cloudflare m2m100 yedeği algılanan dili kaynak alır; opus-mt yalnız Türkçe algılanınca.
@@ -139,6 +140,20 @@ Faz 5 kararları (paketleme, çeviri):
 - DeepL yalnız çeviren sağlayıcı (`Provider::Deepl`, öncelik çiplerinde yok): anahtar `:fx` ile bitiyorsa api-free.deepl.com, `/v2/usage` ile sınanır, 456 aylık sınır → 24 sa bekleme. Geliştirici seçeneklerinde "Çeviri" başlığı altında, kurulum uyarısı çıkarmaz.
 - MyMemory anahtarsız, günlük ~5.000 karakter, istem başına 500 bayt; günlük sınır dolunca 00:00 UTC'ye kadar denenmez. Ayar `freeTranslate` (varsayılan açık), geliştirici seçeneklerinde anahtarla kapanır; ipucu istemin MyMemory'ye gittiğini söyler. Canlı denendi ("Gülen bir hamam böceği kahve içiyor" → "A smiling cockroach is drinking coffee."); durum alanı bazen metin ("403") geliyor, ona göre okunuyor.
 - Denendi: Rust testleri (dil algısı örnekleri, MyMemory cevapları, DeepL adresleri), MyMemory canlı, Windows `cargo check`, tarayıcı önizlemesinde geliştirici seçeneklerinin çeviri bölümü (açık/koyu, Arapça, `?bos`). Gerçek DeepL anahtarıyla denenmedi.
+
+Faz 6 kararları (çok dilli yerel çeviri, görsel etkileşimleri, güncelleme):
+- Yerel çeviri dil başına: 41 paket (32 dile özel opus-mt, 4 büyük tc-big: he, lt, zls, zle; gruplar: ROMANCE, gmq, sem, grk; çok dilli mul). Hepsi gerçek çeviriyle denendi; kötü çıkan 25 dil listede yok (docs/MODELLER.md, nedenleriyle). Seçim sırası: dile özel › aile › çok dilli; bellekte tek model; silinen model bellekten de atılır (`forget(id)`). Kurulu model yoksa eski sıra (DeepL, metin modelleri, MyMemory).
+- Ayarlar'daki "Yerel çeviri" satırı yalnız özet ("3 dil", "… · çok dilli"; indirme sürerken dolgu); tıklanınca görsellerin yerinde dil listesi: arama (aksansız, dilin kendi adı, arayüz dilindeki adı, İngilizce adı, kodu), her satırda dilin kendi adı + arayüz dilinde adı · boyut (· aile modelinde "ortak: …"), yalnız simge düğmeleri (aşağı ok: indir, dolum aşağıdan yukarı, %100'de nefes alan "Kuruluyor…"; inince onay işareti; çöp kutusu iki tıklamayla siler). Kurulu/inen diller ve arayüz dili ("önerilen") üstte; çok dilli model en altta ayrı satır "Çok dilli · daha düşük kalite". İlerleme satırı yerinde günceller (odak ve kaydırma korunur). Sorusuz büyük indirme yok.
+- A soruları varsayılanla uygulandı: (1) çok dilli yedek satırı var; (2) toplam disk uyarısı yok.
+- Görsel kartı: sol üstte sabitle (sabitliyken hep görünür, vurgu çerçevesi), sağ üstte daha fazla › kopyala › indir. "Bunun gibi daha fazla": görsel sol üste kayar (FLIP), sabitliler yerinde, kalan kareler ondan çeşitleme (en az 2 kare). Çeşitleme Rust'ta (`sources::vary`): yerel img2img (güç 0,6), Gemini/OpenAI görsel girdisi, Cloudflare `input_image_0`; desteklenmeyen ya da hata veren kaynakta aynı istem yeni tohumla (görünmez yedek). Sabitlenen görsel yeni üretimde yerinde kalır; kapanınca "tut" süresine göre o da silinir. Bütün kareler sabitse "birini çöz" der.
+- Sürükle: 6 pikselden kısa hareket tıklama; eşik aşılınca PNG `önbellek/drag/<n>/KIPic-….png`'ye yazılır ve işletim sisteminin sürüklemesi başlar (macOS NSDraggingSession, Windows OLE DoDragDrop + kabuk veri nesnesi). Finder'a bırakınca dosya, sohbete bırakınca fotoğraf. Geçici dosyalar açılışta ve 15 dakikadan eskiyse siler. `drag` crate'i alınmadı: Linux için gtk 0.18 isteyip Tauri'yi 2.12'ye çekiyordu (`icon_templated` kırılıyor); tauri-plugin-drag de aynı crate. Gereken kısım objc2 / windows ile `drag.rs`'de. Panelin pencere sürüklemesi görsellerde çalışmaz.
+- İstem geçmişi ↑/↓: yalnız bellekte, en çok 20, tekrar en üste taşınır; "Anında sil" seçiliyken hiç tutulmaz (seçilince temizlenir). Çok satırlı metinde ok önce satırlarda gezer.
+- "Yapıştırınca paneli gizle" (varsayılan kapalı): kapalıyken panel ekranda kalır, odak hedefe geçer (macOS'ta uygulama gizlenmez, yalnız etkinliği bırakır), görsel kısa bir nabızla onaylanır.
+- Kota: geliştirici seçeneklerinde sağlayıcı başlığında "bugün N" (bu bilgisayarın yerel gününde sayılan görsel; `usage.json`), ipucunda "kalan kotayı sağlayıcı bildirmez" ve belgelenmiş ücretsiz sınır (yalnız Cloudflare: günde 10.000 nöron). Duraklatılan anahtarın yenilenme saati zaten anahtar satırında. Uydurma kalan sayı yok.
+- Anahtar hatası bildiriminde "Anahtarı gir" düğmesi: geliştirici seçenekleri açılır, o sağlayıcının yeni anahtar satırı açılıp odaklanır (eskiden sayfa kendiliğinden açılıyordu).
+- Güncelleme: tauri-plugin-updater 2.14 (Tauri 2.13'te kaldı), minisign genel anahtarı tauri.conf.json'da, özel anahtar repo dışında; `requireSignedVersion`. Uç nokta derlemede `KIPIC_UPDATE_URL`; yoksa denetim yok. Günde en çok bir kez sessiz denetim, menü çubuğunda "Güncelleme var · 0.x.y" (8 dil), tıklanınca indir/kur/yeniden başlat, ilerleme satırda, hata bildirimle. Sürüm sertifikası "KIPic Release" (`scripts/surum-sertifika.sh`, kullanıcı çalıştırır), `dagit.sh` CI sırrı › anahtar zinciri › geçici imza (uyarı). CI: `.github/workflows/surum.yml` (taslak sürüm). Ayrıntı docs/DAGITIM.md.
+- Denendi: Rust testleri (katalog tutarlılığı, seçim sırası, kullanım sayacı, sürükleme adı, veri adresi), 41 çeviri modeli gerçek çeviriyle, yerel img2img uçtan uca (görseller incelendi), Windows `cargo check`, tarayıcı önizlemesinde dil listesi (arama, silme onayı, ilerleme), kart düğmeleri ve "daha fazla" geçişi (`?gorsel=3`), bildirim düğmesi, geçmiş, kota satırı; açık/koyu, Arapça, 8 dilde taşma ölçümü.
+- Henüz denenmedi (kullanıcı): uygulamada indirme/silme/çeviri, sürükle-bırak (Finder, WhatsApp, iki ekran), panel açık kalarak yapıştırma, güncelleme (repo yok), CI, Windows. Gemini/OpenAI/Cloudflare görsel girdisi gerçek anahtarla denenmedi.
 
 Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Store'a uygun değil), genişlik 520. 1 görsel tam, 2-3 tek sıra, 4 iki sıra. Esc önce görselleri kapatır, sonra gizler.
 
@@ -149,7 +164,9 @@ Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Sto
 - Cmd+Shift+P, VS Code ve Firefox kısayollarıyla çakışır.
 - Windows tarafı bu makinede denenemez.
 - macOS sistemle başlatmayı açınca "Arka plan öğesi eklendi" bildirimi gösterir; LaunchAgent eski yöntem (SMAppService'e geçilmedi, Faz 5 kararları).
-- Dağıtım geçici imzalı: Gatekeeper uyarısı ve her sürümde Erişilebilirlik izni. Apple geliştirici hesabı olmadan çözülmez.
+- Dağıtım Apple'ın tanımadığı imzalı: Gatekeeper uyarısı ilk kurulumda çıkar (Apple geliştirici hesabı olmadan çözülmez). Erişilebilirlik izni sürüm sertifikasıyla güncellemelerde korunur; sertifika kaybolursa bir kez yeniden verilir.
+- Güncelleme özel anahtarı ya da sürüm sertifikası kaybolursa: yayımlanmış sürümler yeni paketi kabul etmez / izin düşer. İkisinin de yedeği gerekir.
+- Büyük çeviri modelleri (tc-big) ~1 GB bellek ve Intel'de cümle başına 3-5 sn.
 - Kısa istemde dil algısı tahmindir; yanlışsa çeviri yine metin modeli/DeepL'de kendiliğinden düzelir, yalnız m2m100/MyMemory/opus-mt yolunda bozulabilir.
 - Gemini/OpenAI model adları ve hata gövdeleri belgelerden yazıldı, gerçek anahtarla sınanmadı; ad tanınmazsa sıradaki modele geçilir. Gemini günlük yenilenmesi yaz saatinde 1 sa geç hesaplanır (08:00 UTC sabit).
 - Erişilebilirlik izni: imzasız paket listede görünse de izin almıyor. Sertifika yoksa geçici imza kullanılır ve izin her derlemede yeniden verilir (gerekirse `tccutil reset Accessibility com.kipic.desktop`). `npm run app` terminalden açıldığında izni terminal uygulaması taşır. Dağıtım (Faz 5) için bu yerel sertifika yetmez.
