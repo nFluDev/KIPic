@@ -14,6 +14,8 @@ tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-pn
 tauri-plugin-global-shortcut = "2"
 # Sistemle başlat: macOS LaunchAgent, Windows kayıt defteri (Run).
 tauri-plugin-autostart = "2"
+# Aynı uygulamanın ikinci kopyası açılmaz; var olan panel öne gelir.
+tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Cloudflare istekleri; TLS sistemin kendisinden (derlemesi hızlı).
@@ -37,7 +39,7 @@ whatlang = "0.18.0"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSData", "NSDictionary", "NSString", "NSValue"] }
-objc2-app-kit = { version = "0.3", features = ["libc", "NSApplication", "NSImage", "NSPasteboard", "NSResponder", "NSRunningApplication", "NSWorkspace"] }
+objc2-app-kit = { version = "0.3", features = ["libc", "NSAlert", "NSApplication", "NSButton", "NSControl", "NSImage", "NSPasteboard", "NSResponder", "NSRunningApplication", "NSView", "NSWindow", "NSWorkspace"] }
 
 [target.'cfg(windows)'.dependencies]
 arboard = { version = "3", default-features = false, features = ["image-data"] }

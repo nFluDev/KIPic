@@ -71,6 +71,25 @@ mod login {
         exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(PathBuf::from)
     }
 
+    /// Kurulmadan çalıştırılınca yerel bir uyarı penceresi; ardından uygulama kapanır.
+    pub fn explain_install() {
+        use objc2::MainThreadMarker;
+        use objc2_app_kit::{NSAlert, NSApplication, NSApplicationActivationPolicy};
+        use objc2_foundation::NSString;
+
+        crate::i18n::use_system();
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        let app = NSApplication::sharedApplication(mtm);
+        app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+        #[allow(deprecated)]
+        app.activateIgnoringOtherApps(true);
+        let alert = NSAlert::new(mtm);
+        alert.setMessageText(&NSString::from_str(&crate::i18n::t!("dmg.title")));
+        alert.setInformativeText(&NSString::from_str(&crate::i18n::t!("dmg.body")));
+        alert.addButtonWithTitle(&NSString::from_str(&crate::i18n::t!("dmg.ok")));
+        alert.runModal();
+    }
+
     pub fn temporary() -> bool {
         bundle().is_some_and(|b| {
             let b = b.to_string_lossy();
@@ -318,7 +337,14 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
 }
 
 pub fn run() {
+    // Disk görüntüsünden ya da karantinadaki geçici kopyadan açılmış: kurulmadan çalışmaz.
+    #[cfg(target_os = "macos")]
+    if login::temporary() {
+        login::explain_install();
+        return;
+    }
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_FLAG])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()

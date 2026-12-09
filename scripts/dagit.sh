@@ -19,8 +19,10 @@ case "$TARGET" in
   *) echo "Bu betik yalnız macOS paketi yapar ($TARGET). Windows: docs/DAGITIM.md" >&2; exit 1 ;;
 esac
 [ -n "$APPLE_SIGNING_IDENTITY" ] || export APPLE_SIGNING_IDENTITY="-"
-# CI: dmg penceresi AppleScript'le (Finder izni isteyerek) düzenlenmez; içerik aynı.
-CI=true tauri build --target "$TARGET" --bundles app,dmg --config src-tauri/dagitim-macos.json
+tauri build --target "$TARGET" --bundles app --config src-tauri/dagitim-macos.json
 OUT="src-tauri/target/$TARGET/release/bundle"
 codesign --verify --deep --strict "$OUT/macos/KIPic.app"
-ls -lh "$OUT"/dmg/*.dmg
+# .dmg: tasarımlı sürükle-bırak penceresi, Finder izni gerekmez (scripts/dmg.sh).
+VERSION=$(sed -n 's/.*"version": "\(.*\)".*/\1/p' src-tauri/tauri.conf.json | head -1)
+case "$TARGET" in x86_64-*) ARCH=x64 ;; aarch64-*) ARCH=aarch64 ;; esac
+sh scripts/dmg.sh "$OUT/macos/KIPic.app" "$OUT/dmg/KIPic_${VERSION}_${ARCH}.dmg"

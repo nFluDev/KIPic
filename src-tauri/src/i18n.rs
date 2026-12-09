@@ -2,8 +2,8 @@
 //! burada seçilen arayüz diliyle yazılır. Eksik anahtar İngilizceye, o da yoksa
 //! anahtarın kendisine düşer.
 //!
-//! İki dil var: arayüz dili (`settings.ui`, boşsa sistem dili) ve istem dili
-//! (`settings.lang`, boşsa arayüz diliyle aynı). İstem dili çeviri yolunu belirler.
+//! Arayüz dili `settings.ui` (boşsa sistem dili). İstemin dili ayar değildir: her istemde
+//! algılanır (language.rs); arayüz dili yalnız belirsiz kısa metinde ipucudur.
 
 use std::{
     collections::HashMap,
@@ -48,12 +48,19 @@ pub fn resolve(setting: &str) -> &'static str {
     known(setting).unwrap_or_else(system)
 }
 
+/// Ayarlar henüz yokken (uygulama kurulurken) sistem dili.
+pub fn use_system() {
+    let code = system();
+    *UI.write().unwrap_or_else(|e| e.into_inner()) = code;
+    *PROMPT.write().unwrap_or_else(|e| e.into_inner()) = code;
+}
+
 /// Ayarlar yüklenince ve kaydedilince çağrılır.
 pub fn apply(settings: &Settings) {
     let ui = resolve(&settings.ui);
-    let prompt = known(&settings.lang).unwrap_or(ui);
     *UI.write().unwrap_or_else(|e| e.into_inner()) = ui;
-    *PROMPT.write().unwrap_or_else(|e| e.into_inner()) = prompt;
+    // İstem dili ayarı yok: dil her istemde algılanır, arayüz dili yalnız belirsiz kısa metinde ipucudur.
+    *PROMPT.write().unwrap_or_else(|e| e.into_inner()) = ui;
 }
 
 /// İstem dili kodu ("tr", "en", "de" …).

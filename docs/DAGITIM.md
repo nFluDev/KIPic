@@ -7,6 +7,11 @@ sh scripts/dagit.sh aarch64-apple-darwin  # Apple Silicon (rustup target add aar
 ```
 Çıktı: `src-tauri/target/<hedef>/release/bundle/dmg/KIPic_<sürüm>_<mimari>.dmg` ve yanında `macos/KIPic.app`.
 
+- `.dmg`'yi `scripts/dmg.sh` üretir (dmgbuild + Pillow, ilk seferde `.dmg-araclar/` altına kurulur, internet ister).
+  Finder/AppleScript izni gerekmez. Pencere: arka plan `scripts/dmg-arkaplan.py`, düzen `scripts/dmg-ayar.py`.
+- Kurulmadan (DMG'den ya da Downloads'tan) açılan kopya uyarı gösterip kapanır; kurulu kopya açıkken ikinci kopya açılmaz.
+- Uygulama Dock'a girmez (`LSUIElement`), yalnız menü çubuğunda yaşar.
+
 - Yerel motor (`sd-server`) paketin içinde gelir (`KIPic.app/Contents/MacOS/sd-server`).
   - Intel: `scripts/motor-derle.sh` kaynaktan derler (ilk sefer ~20 dk), OpenSSL kapalı, macOS 12+.
     Betik sistem dışı bir kütüphaneye (ör. Homebrew) bağlanan ikiliyi reddeder.

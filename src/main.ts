@@ -17,8 +17,6 @@ type Settings = {
   order: string[];
   /** Arayüz dili; boşsa sistem dili. */
   ui: string;
-  /** İstem dili; boşsa arayüz diliyle aynı. */
-  lang: string;
   onboarded: boolean;
   login: boolean;
   /** Başka çevirmen yoksa anahtarsız MyMemory. */
@@ -45,7 +43,7 @@ const defaults: Settings = {
   theme: "auto", count: 1, shortcut: "Super+Shift+P", resolution: 512,
   keep: 5, enrich: true, closeOnBlur: false, tray: true,
   order: ["gemini", "openai", "cloudflare", "huggingface", "local"],
-  ui: "", lang: "", onboarded: false, login: false, freeTranslate: true,
+  ui: "", onboarded: false, login: false, freeTranslate: true,
 };
 const settings: Settings = isTauri()
   ? await invoke<Settings>("get_settings")
@@ -235,16 +233,58 @@ function fillChoices() {
     select.replaceChildren(...languages.map((o) => o.cloneNode(true) as HTMLOptionElement));
   }
   field<HTMLSelectElement>("ui").prepend(new Option(t("prefs.uiSystem", { name: nameOf(systemLang) }), ""));
-  field<HTMLSelectElement>("lang").replaceChildren(
-    new Option(t("prefs.langSame", { name: nameOf(uiLang()) }), ""),
-    ...languages.map((o) => o.cloneNode(true) as HTMLOptionElement),
-  );
 }
 
 const mac = navigator.userAgent.includes("Mac");
+
+// ---- Bilgi ipuçları ----
+// Her ayar satırının solundaki (i) simgesi; üzerine gelince o ayarın ne yaptığı ve kapalıyken ne değiştiği.
+const tipBox = $("tip");
+function drawTips() {
+  document.querySelectorAll<HTMLElement>("[data-tip]").forEach((row) => {
+    const key = row.dataset.tip === "tip.tray" ? (mac ? "tip.trayMac" : "tip.trayWin") : row.dataset.tip!;
+    const text = t(key);
+    row.querySelector<HTMLElement>(".info")!.dataset.text = text;
+    // Ekran okuyucu için açıklama denetimin kendisinde.
+    row.querySelector("select, input, .chip")?.setAttribute("aria-description", text);
+  });
+}
+function showTip(icon: HTMLElement) {
+  tipBox.textContent = icon.dataset.text ?? "";
+  tipBox.dir = document.documentElement.dir;
+  tipBox.style.left = tipBox.style.top = "0px";
+  const at = icon.getBoundingClientRect();
+  const w = tipBox.offsetWidth;
+  const h = tipBox.offsetHeight;
+  const gap = 8;
+  const left = Math.min(Math.max(at.left + at.width / 2 - w / 2, gap), window.innerWidth - w - gap);
+  // Aşağıya sığmıyorsa simgenin üstüne.
+  const below = at.bottom + gap + h <= window.innerHeight;
+  tipBox.style.left = `${left}px`;
+  tipBox.style.top = `${below ? at.bottom + gap : Math.max(gap, at.top - gap - h)}px`;
+  tipBox.classList.add("on");
+}
+const hideTip = () => tipBox.classList.remove("on");
+const infoOf = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.<HTMLElement>(".info") ?? null;
+document.addEventListener("pointerover", (e) => {
+  const icon = infoOf(e.target);
+  if (icon) showTip(icon);
+});
+document.addEventListener("pointerout", (e) => infoOf(e.target) && hideTip());
+// Klavyeyle satırın denetimine gelince de görünür.
+document.addEventListener("focusin", (e) => {
+  const target = e.target as HTMLElement;
+  const icon = target.matches?.(":focus-visible") ? target.closest("[data-tip]")?.querySelector<HTMLElement>(".info") : null;
+  if (icon) showTip(icon);
+});
+document.addEventListener("focusout", hideTip);
+document.addEventListener("keydown", hideTip, true);
+document.addEventListener("pointerdown", hideTip, true);
+
 const trayLabel = $("trayLabel");
 trayLabel.dataset.i18n = mac ? "prefs.trayMac" : "prefs.trayWin";
 trayLabel.textContent = t(trayLabel.dataset.i18n);
+drawTips();
 const shortcutButton = $<HTMLButtonElement>("shortcut");
 function shortcutLabel(shortcut: string) {
   const names: Record<string, string> = mac
@@ -265,7 +305,6 @@ function fillSettings() {
   field("theme").value = settings.theme;
   field("resolution").value = String(settings.resolution);
   field("keep").value = String(settings.keep);
-  field("lang").value = codes.includes(settings.lang) ? settings.lang : "";
   for (const name of ["enrich", "closeOnBlur", "tray", "login"] as const) field<HTMLInputElement>(name).checked = settings[name];
   shortcutButton.textContent = shortcutLabel(settings.shortcut);
 }
@@ -275,7 +314,6 @@ prefs.addEventListener("change", async () => {
   settings.theme = field("theme").value as Settings["theme"];
   settings.resolution = Number(field("resolution").value);
   settings.keep = Number(field("keep").value);
-  settings.lang = field("lang").value;
   const languageChanged = settings.ui !== field("ui").value;
   settings.ui = field("ui").value;
   for (const name of ["enrich", "closeOnBlur", "tray", "login"] as const) settings[name] = field<HTMLInputElement>(name).checked;
@@ -743,8 +781,9 @@ function drawOrder() {
 function paidMark() {
   const b = document.createElement("b");
   b.className = "paid";
-  b.textContent = "$";
   b.title = t("source.paid");
+  // Çizim tam ortalı; yazı karakteri satır kutusunda yukarı kayıyordu.
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M16.5 7.5c-.6-1.5-2.4-2.5-4.5-2.5-2.5 0-4.5 1.3-4.5 3.2 0 4.8 9.3 2.2 9.3 6.8 0 1.9-2 3.5-4.8 3.5-2.2 0-4-.9-4.8-2.6"/></svg>';
   return b;
 }
 
@@ -1027,10 +1066,9 @@ let scan: Promise<Scan> | null = null;
 const scanned = () => (scan ??= isTauri() ? invoke<Scan>("scan_hardware") : wait(900).then(() => sampleScan));
 
 const welcomeLanguage = welcome.elements.namedItem("ui") as HTMLSelectElement;
-// Dil seçilince arayüz hemen o dile geçer; istem dili arayüzü izler.
+// Dil seçilince arayüz hemen o dile geçer.
 welcomeLanguage.addEventListener("change", () => {
   settings.ui = welcomeLanguage.value;
-  settings.lang = "";
   void save().then(relabel);
 });
 
@@ -1119,6 +1157,7 @@ function relabel() {
   setLang(uiLang());
   fillSettings();
   welcomeLanguage.value = uiLang();
+  drawTips();
   modelRows.forEach((row) => drawModel(row.dataset.model!));
   grid.querySelectorAll<HTMLElement>(".paste").forEach(titleShot);
   if (providers.length) drawProviders();
