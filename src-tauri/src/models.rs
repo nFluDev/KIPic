@@ -297,6 +297,8 @@ async fn fetch(
     }
     out.flush().map_err(|e| e.to_string())?;
     drop(out);
+    // Son bayt geldi: arayüz %100'ü ve "Kuruluyor…"u görsün (doğrulama, açma sürer).
+    let _ = app.emit("model-progress", Progress { id: package.id, done: before + have, total });
     let digest = hex(&hasher.finalize());
     if have != file.size || file.sha256.is_some_and(|h| h != digest) {
         let _ = std::fs::remove_file(&part);

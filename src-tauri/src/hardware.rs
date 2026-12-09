@@ -50,8 +50,8 @@ pub struct Scan {
     advice: Advice,
 }
 
-const API_FIRST: [&str; 5] = ["cloudflare", "gemini", "openai", "huggingface", "local"];
-const LOCAL_FIRST: [&str; 5] = ["local", "cloudflare", "gemini", "openai", "huggingface"];
+const API_FIRST: [&str; 5] = ["gemini", "openai", "huggingface", "cloudflare", "local"];
+const LOCAL_FIRST: [&str; 5] = ["local", "gemini", "openai", "huggingface", "cloudflare"];
 
 fn advice(order: [&str; 5], primary: &str, backup: Option<&str>, reason: &str) -> Advice {
     Advice {
@@ -249,7 +249,7 @@ mod tests {
     fn intel_amd_mac_puts_api_first() {
         let a = advise(&hw("macos", false, 16.0, vec![gpu("AMD Radeon RX 580", Some(8.0))]));
         assert_eq!(a.primary, "cloudflare");
-        assert_eq!(a.order[0], "cloudflare");
+        assert_eq!(a.order, API_FIRST);
         assert_eq!(a.order.last().map(String::as_str), Some("local"));
         assert_eq!(a.backup.as_deref(), Some("small"));
     }

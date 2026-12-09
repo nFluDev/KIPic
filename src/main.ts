@@ -42,7 +42,7 @@ const TEXT_MAX = 136; // altı satır; sonrası kayar
 const defaults: Settings = {
   theme: "auto", count: 1, shortcut: "Super+Shift+P", resolution: 512,
   keep: 5, enrich: true, closeOnBlur: false, tray: true,
-  order: ["gemini", "openai", "cloudflare", "huggingface", "local"],
+  order: ["gemini", "openai", "huggingface", "cloudflare", "local"],
   ui: "", onboarded: false, login: false, freeTranslate: true,
 };
 const settings: Settings = isTauri()
@@ -344,13 +344,16 @@ function drawModel(id: string) {
   const m = models.get(id);
   const button = prefs.querySelector<HTMLButtonElement>(`[data-model="${id}"] .chip`);
   if (!m || !button) return;
+  // Bütün baytlar geldi ama doğrulama/açma sürüyor: durdurulamaz, "Kuruluyor…" yazar.
   const state = button.dataset.state === "confirm" && m.installed ? "confirm"
+    : m.downloading && m.done >= m.size ? "installing"
     : m.downloading ? "downloading" : m.installed ? "installed" : "absent";
   button.dataset.state = state;
   button.style.setProperty("--p", m.downloading || (!m.installed && m.done) ? `${Math.floor((m.done / m.size) * 100)}%` : "0%");
   button.textContent = {
     confirm: t("model.confirm"),
     downloading: t("model.stop", { percent: percent(m) }),
+    installing: t("model.installing"),
     installed: t("model.delete"),
     absent: m.done ? t("model.resume", { percent: percent(m) }) : t("model.download", { size: gigabytes(m.size) }),
   }[state];
@@ -397,6 +400,7 @@ modelRows.forEach((row) => {
   button.addEventListener("click", async () => {
     const m = models.get(id);
     if (!m) return;
+    if (button.dataset.state === "installing") return;
     if (m.downloading) return void invoke("cancel_download", { id });
     if (!m.installed) return void download(id);
     // Silme iki tıklama ister; 3 sn içinde onaylanmazsa vazgeçilir.
@@ -1058,7 +1062,7 @@ type Scan = { hardware: Hardware; advice: Advice };
 const sampleScan: Scan = {
   hardware: { os: "macos", appleSilicon: false, cpu: "Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", ramGb: 16,
     gpus: [{ name: "AMD Radeon RX 580", vendor: "amd", vramGb: 8 }] },
-  advice: { order: ["cloudflare", "gemini", "openai", "huggingface", "local"], primary: "cloudflare", backup: "small",
+  advice: { order: ["gemini", "openai", "huggingface", "cloudflare", "local"], primary: "cloudflare", backup: "small",
     reason: "advice.intelMac" },
 };
 

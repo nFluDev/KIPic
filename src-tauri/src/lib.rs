@@ -343,7 +343,8 @@ pub fn run() {
         login::explain_install();
         return;
     }
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_FLAG])))
         .plugin(
@@ -356,9 +357,6 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            // Dock simgesi yok; uygulama menü çubuğunda yaşar.
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let saved = settings::load(app.handle());
             i18n::apply(&saved);
             keys::init(app.handle());
@@ -413,8 +411,13 @@ pub fn run() {
             keys::open_key_page
         ])
         .build(tauri::generate_context!())
-        .unwrap_or_else(|e| panic!("{}: {e}", t!("error.start")))
-        .run(|_app, event| match event {
+        .unwrap_or_else(|e| panic!("{}: {e}", t!("error.start")));
+    // Dock simgesi yok; uygulama menü çubuğunda yaşar. Politika açılıştan önce verilmeli: tao
+    // varsayılan olarak Regular ister ve `setup` içinde değiştirmek sistemle başlarken simgeyi
+    // bir an Dock'a (ve "geçmiş uygulamalar"a) düşürür.
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    app.run(|_app, event| match event {
             // Yerel motor sunucusu uygulamayla birlikte kapanır.
             tauri::RunEvent::Exit => engine::stop_now(),
             #[cfg(target_os = "macos")]

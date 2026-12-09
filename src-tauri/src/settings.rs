@@ -29,7 +29,7 @@ pub struct Settings {
 }
 
 /// Varsayılan öncelik: API'ler önce, yerel en son.
-pub const DEFAULT_ORDER: [&str; 5] = ["gemini", "openai", "cloudflare", "huggingface", "local"];
+pub const DEFAULT_ORDER: [&str; 5] = ["gemini", "openai", "huggingface", "cloudflare", "local"];
 
 /// Bilinmeyenler atılır, tekrarlar silinir, eksikler sona eklenir.
 fn normalize(order: &[String]) -> Vec<String> {
@@ -97,7 +97,7 @@ mod tests {
     #[test]
     fn order_is_normalized() {
         let given = ["local", "x", "gemini", "local"].map(String::from);
-        assert_eq!(normalize(&given), ["local", "gemini", "openai", "cloudflare", "huggingface"]);
+        assert_eq!(normalize(&given), ["local", "gemini", "openai", "huggingface", "cloudflare"]);
         assert_eq!(normalize(&[]), DEFAULT_ORDER);
     }
 }

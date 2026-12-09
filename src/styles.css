@@ -116,6 +116,9 @@ textarea::placeholder { color: var(--muted); }
 .chip.model { --p: 0%; min-width: 128px; font-variant-numeric: tabular-nums;
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 38%, var(--tint)) var(--p), var(--tint) var(--p));
   transition: --p 0.3s ease-out, color 0.2s; }
+/* Kuruluyor…: dolu, nefes alır; tıklanamaz. */
+.chip.model[data-state="installing"] { --p: 100%; cursor: progress; animation: work 0.9s ease-in-out infinite alternate; }
+.chip.model[data-state="installing"]:active { transform: none; }
 /* Sil: kırmızımsı durur, üzerine gelince tam kırmızı; ikinci tıklama onaylar. */
 .chip.model[data-state="installed"] { color: var(--danger); background: var(--danger-soft); }
 .chip.model[data-state="installed"]:hover, .chip.model[data-state="confirm"] { color: #fff; background: var(--danger); }
@@ -214,6 +217,7 @@ textarea::placeholder { color: var(--muted); }
 @keyframes enter { from { opacity: 0; scale: 0.96; translate: 0 -6px; } }
 @keyframes leave { to { opacity: 0; scale: 0.97; } }
 @keyframes breathe { from { opacity: 0.35; } }
+@keyframes work { from { opacity: 0.6; } }
 @keyframes pop { from { scale: 0.4; opacity: 0; } }
 @keyframes shake { 25% { translate: -6px 0; } 50% { translate: 5px 0; } 75% { translate: -3px 0; } }
 @keyframes rise { 0% { translate: 0 8px; opacity: 0; } 50% { opacity: 1; } 100% { translate: 0 -8px; opacity: 0; } }
