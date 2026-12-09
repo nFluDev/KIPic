@@ -24,8 +24,8 @@ export PATH="$HOME/.cargo/bin:$PWD/node_modules/.bin:$PATH"
 TARGET="${1:-$(rustc -vV | sed -n 's/^host: //p')}"
 BIN="src-tauri/binaries/sd-server-$TARGET"
 case "$TARGET" in
-  x86_64-apple-darwin) [ -s "$BIN" ] || sh scripts/motor-derle.sh; ARCH=x64; PLATFORM=darwin-x86_64 ;;
-  aarch64-apple-darwin) [ -s "$BIN" ] || sh scripts/motor-indir.sh; ARCH=aarch64; PLATFORM=darwin-aarch64 ;;
+  x86_64-apple-darwin) [ -s "$BIN" ] || sh scripts/motor-derle.sh x86_64; ARCH=x64; PLATFORM=darwin-x86_64 ;;
+  aarch64-apple-darwin) [ -s "$BIN" ] || sh scripts/motor-derle.sh arm64; ARCH=aarch64; PLATFORM=darwin-aarch64 ;;
   *) echo "Bu betik yalnız macOS paketi yapar ($TARGET). Windows: docs/DAGITIM.md" >&2; exit 1 ;;
 esac
 

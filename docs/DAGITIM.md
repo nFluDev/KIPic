@@ -15,7 +15,9 @@ sh scripts/dagit.sh aarch64-apple-darwin  # Apple Silicon (rustup target add aar
 - Yerel motor (`sd-server`) paketin içinde gelir (`KIPic.app/Contents/MacOS/sd-server`).
   - Intel: `scripts/motor-derle.sh` kaynaktan derler (ilk sefer ~20 dk), OpenSSL kapalı, macOS 12+.
     Betik sistem dışı bir kütüphaneye (ör. Homebrew) bağlanan ikiliyi reddeder.
-  - Apple Silicon: `scripts/motor-indir.sh` resmi hazır sürümü indirir, sha256'yı sınar. Denenmedi.
+  - Apple Silicon: aynı betik `sh scripts/motor-derle.sh arm64` ile bu Intel Mac'te çapraz derler (statik,
+    macOS 12+, armv8.2+dotprod+fp16). Resmi hazır zip kullanılmaz: sd-server ayrı bir dylib'e bağlı ve macOS 26'da derlenmiş.
+    Apple Silicon bir makinede çalıştırılarak denenmedi.
   - Motor yalnız `npm run dagit`'te pakete girer (`src-tauri/dagitim-macos.json`); geliştirme
     derlemeleri motoru `~/Library/Application Support/com.kipic.desktop/engine/` altında arar.
 - En düşük sistem: macOS 12.
@@ -77,7 +79,9 @@ yaprak özeti `3df006c0…13bb4b`, 2046'ya kadar geçerli):
   `releases/latest/download/latest.json` yeni sürümü gösterir. Repo: github.com/nFluDev/KIPic (MIT).
   Intel motoru CI'da derlenir (~20-30 dk), `scripts/motor-*.sh` değişmedikçe önbellekten gelir.
 - **Yeni sürüm:** `tauri.conf.json`, `package.json`, `Cargo.toml` sürümünü artır, commit, `git tag vX.Y.Z`,
-  `git push --tags`; iş bitince taslağı denetle (`gh release view vX.Y.Z`), `gh release edit vX.Y.Z --draft=false`.
+  `git push origin main vX.Y.Z`. CI çalışıyorsa taslağı o açar; çalışmıyorsa (hesap faturalama kilidi, 2026-12-09)
+  `npm run surum` bu Mac'te iki macOS paketini derleyip taslağa yükler (sürümdeki Windows parçası latest.json'da korunur).
+  Taslağı denetle (`gh release view vX.Y.Z`), sonra `gh release edit vX.Y.Z --draft=false --latest`.
 - **Windows:** güncelleme NSIS kurulum dosyasının kendisi (`*-setup.exe` + `.sig`); eklenti kurucuyu
   sessiz (passive) çalıştırır ve uygulama kapanıp yeniden açılır. Yalnız `cargo check` ile derlendi.
 - Tek kopya kilidi (`tauri-plugin-single-instance`) yeniden başlatmadan önce bırakılır; sistemle başlat kaydı

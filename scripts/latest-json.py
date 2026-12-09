@@ -4,7 +4,8 @@
   parca <platform> <indirme-adresi> <imza-dosyası> <çıktı.json>
       Tek platformun parçası (ör. darwin-x86_64, darwin-aarch64, windows-x86_64).
   birlestir <sürüm> <çıktı.json> <parça.json>...
-      Parçalar tek latest.json olur; notlar ve tarih eklenir.
+      Parçalar tek latest.json olur; notlar ve tarih eklenir. Parça yerine tam bir latest.json da
+      verilebilir (platformları alınır; ör. sürümde zaten olan Windows parçası korunsun).
 """
 import datetime
 import json
@@ -22,7 +23,8 @@ def birlestir(version, out, parts):
     platforms = {}
     for path in parts:
         with open(path, encoding="utf-8") as f:
-            platforms.update(json.load(f))
+            data = json.load(f)
+        platforms.update(data.get("platforms", data) if "version" in data else data)
     if not platforms:
         sys.exit("parça yok")
     data = {

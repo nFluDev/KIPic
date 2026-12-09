@@ -113,7 +113,7 @@ Faz 4.5 kararları (diller):
 
 Faz 5 kararları (paketleme, çeviri):
 - macOS: `npm run dagit` (scripts/dagit.sh) sürüm derlemesi, `.app` + `.dmg`, en düşük macOS 12. Motor `sd-server` paketin içinde (`Contents/MacOS/`, Tauri externalBin); yalnız dağıtım derlemesinde (`src-tauri/dagitim-macos.json`), böylece `cargo test` motorsuz çalışır. Motor yolu önce paketin içi, sonra uygulama verisi.
-- Intel motoru `scripts/motor-derle.sh`: `SD_OPENSSL=OFF` (motor yalnız 127.0.0.1'de dinler), x86_64, macOS 12+; sistem dışı kütüphaneye bağlanırsa betik durur. Apple Silicon için `scripts/motor-indir.sh` resmi zip'i indirip sha256 sınar (denenmedi; zip macOS 26 makinesinde derlenmiş, eski macOS'ta çalışmayabilir).
+- Intel motoru `scripts/motor-derle.sh`: `SD_OPENSSL=OFF` (motor yalnız 127.0.0.1'de dinler), x86_64, macOS 12+; sistem dışı kütüphaneye bağlanırsa betik durur. Apple Silicon için önce resmi zip indiriliyordu (`motor-indir.sh`); Faz 7'de dylib'e bağlı olduğu görüldü, artık aynı betikle çapraz derlenir.
 - İmza: varsayılan geçici imza; `APPLE_SIGNING_IDENTITY` (+ `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`) verilirse Developer ID ve noterlik. "KIPic Yerel" dağıtımda kullanılmaz. Geçici imzada Gatekeeper "Yine de Aç" ister, Erişilebilirlik izni her sürümde yeniden verilir (docs/DAGITIM.md).
 - DMG penceresi `CI=true` ile AppleScript'siz yapılır (Finder otomasyon izni sorulmasın); Uygulamalar kısayolu yine var.
 - Sistemle başlat LaunchAgent'ta kaldı: Tauri eklentisi SMAppService sunmuyor ve SMAppService açılış bayrağı geçiremiyor (panelin gizli kalması `--autostart`'a bağlı). DMG'den ya da App Translocation kopyasından açılmışken açılmaz ("Önce Uygulamalar klasörüne taşı"); Uygulamalar'dan açılışta plist başka yolu gösteriyorsa düzeltilir, geliştirme derlemesi dokunmaz.
@@ -178,6 +178,13 @@ Faz 7 kararları (yayın):
   (`gh run rerun`). Intel paketi Apple Silicon'da Rosetta ile çalışır.
 - Denendi: yayımlanan DMG'den kurulan 0.2.0'ın imza gereksinimi `certificate leaf = H"3df006c0…"`, 0.2.1 ile aynı;
   0.2.0 açılışta `latest.json`'u okudu (`update.json` yazıldı). Kullanıcıda: menüden güncelleme, izin ve tek kopya.
+- Faturalama kilidi GitHub tarafından kaldırılmıyor (kullanıcı, 2026-12-09). Sürümler `npm run surum` (scripts/surum-yerel.sh)
+  ile bu Mac'ten çıkar: iki macOS paketi, güncelleme paketleri, latest.json, taslak sürüm. Windows paketi için CI'sız yol
+  kararı kullanıcıda (Faz 7 sonu soruları).
+- Apple Silicon motoru: resmi zip'teki sd-server `@rpath/libstable-diffusion.dylib`'e bağlıydı (betik reddetti, hiç
+  denenmemişti). Artık `motor-derle.sh arm64` ile bu Intel Mac'te statik çapraz derlenir (macOS 12+); `motor-indir.sh` silindi.
+- Menü çubuğu simgesi kapalıyken güncelleme hiç görünmüyordu: yeni sürüm bulununca panel ilk açılışta bir kez
+  "Güncelleme var · 0.x.y [Kur]" bildirimi gösterir (`update_pending`, `install_update`; önizleme `?guncelleme`).
 - CI: Intel motoru önbelleğe alınır, Intel runner'da ninja kurulur, DMG yalnız Developer ID ile imzalanır (Tauri'nin
   geçici anahtar zinciri o anda silinmiş olur).
 

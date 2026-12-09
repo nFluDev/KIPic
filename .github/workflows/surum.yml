@@ -45,9 +45,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: src-tauri/binaries
-          key: motor-${{ matrix.target }}-${{ hashFiles('scripts/motor-derle.sh', 'scripts/motor-indir.sh') }}
-      - if: matrix.target == 'x86_64-apple-darwin'
-        run: command -v ninja || brew install ninja
+          key: motor-${{ matrix.target }}-${{ hashFiles('scripts/motor-derle.sh') }}
+      - run: command -v ninja || brew install ninja
       - run: npm ci
       - run: sh scripts/dagit.sh ${{ matrix.target }}
         env:

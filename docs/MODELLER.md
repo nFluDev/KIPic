@@ -23,9 +23,9 @@ Ayar: 4 adım, CFG 1.0, en çok 1024p. GPU'suz Mac'te önerilmez.
 ## Motor `engine`
 github.com/leejet/stable-diffusion.cpp `master-1204-682da3a`:
 - Windows: sd-master-682da3a-bin-win-vulkan-x64.zip (32,5 MB), ilk modelle iner. Denenmedi.
-- Apple Silicon: sd-master-682da3a-bin-Darwin-macOS-26.7.2-arm64.zip (48,0 MB). Denenmedi.
+- Apple Silicon: sd-master-682da3a-bin-Darwin-macOS-26.7.2-arm64.zip (48,0 MB) yalnız geliştirme derlemelerinde iner. Denenmedi.
 - Intel Mac: hazır sürüm yok; `scripts/motor-derle.sh` (~20 dk) OpenSSL kapalı derler, `npm run dagit` pakete koyar. AMD + Metal çöküyor, CPU kullanılır.
-- Dağıtım paketinde (macOS) motor uygulamanın içinde gelir; Apple Silicon paketi `scripts/motor-indir.sh` ile (denenmedi).
+- Dağıtım paketinde (macOS) motor uygulamanın içinde gelir; iki mimari de `scripts/motor-derle.sh` ile derlenir (Apple Silicon'da çalıştırılarak denenmedi).
 
 ## Yerel çeviri (opus-mt, Marian · candle)
 Dil başına indirilir: Ayarlar › Yerel çeviri › dil listesi. İstemin dili algılanır; kurulu modellerden dile özel ›
