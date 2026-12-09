@@ -108,7 +108,30 @@ pub async fn generate(key: Key, prompt: String, size: u32, seed: u64) -> Result<
         .text("width", side.clone())
         .text("height", side)
         .text("seed", seed.to_string());
-    let request = request(&key, IMAGE_MODEL).multipart(form).timeout(net::IMAGE_TIMEOUT);
+    image_from(&key, form).await
+}
+
+/// Varyasyon: FLUX.2 klein düzenlemeyi destekler; kaynak görsel `input_image_0` olarak gider.
+/// Alan adı Cloudflare belgesinde yazmıyor (FLUX.2 duyurusundaki ad); hata gelirse arayan
+/// aynı istemi yeni tohumla üretir.
+pub async fn vary(key: Key, prompt: String, image: Vec<u8>, mime: String, size: u32, seed: u64) -> Result<String, Failure> {
+    let side = side(size).to_string();
+    let ext = if mime == "image/png" { "png" } else { "jpg" };
+    let part = reqwest::multipart::Part::bytes(image)
+        .file_name(format!("input.{ext}"))
+        .mime_str(&mime)
+        .map_err(|e| fail(Kind::Other, e.to_string()))?;
+    let form = reqwest::multipart::Form::new()
+        .text("prompt", net::variation(&prompt))
+        .text("width", side.clone())
+        .text("height", side)
+        .text("seed", seed.to_string())
+        .part("input_image_0", part);
+    image_from(&key, form).await
+}
+
+async fn image_from(key: &Key, form: reqwest::multipart::Form) -> Result<String, Failure> {
+    let request = request(key, IMAGE_MODEL).multipart(form).timeout(net::IMAGE_TIMEOUT);
     let result = send(IMAGE_MODEL, request).await?;
     let image = result["image"]
         .as_str()

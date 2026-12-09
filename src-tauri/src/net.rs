@@ -31,15 +31,18 @@ pub struct Failure {
     /// Kota hatasında anahtarın yeniden denenebileceği an (Unix saniyesi).
     #[serde(skip)]
     pub until: Option<u64>,
+    /// Anahtar hatasında hangi sağlayıcı: bildirimdeki "Anahtarı gir" o alanı açar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provider: Option<crate::keys::Provider>,
 }
 
 pub fn fail(kind: Kind, message: impl Into<String>) -> Failure {
-    Failure { kind, message: message.into(), until: None }
+    Failure { kind, message: message.into(), until: None, provider: None }
 }
 
 /// Kota hatası: `until` anına kadar bu anahtar atlanır.
 pub fn quota(message: impl Into<String>, until: u64) -> Failure {
-    Failure { kind: Kind::Quota, message: message.into(), until: Some(until) }
+    Failure { kind: Kind::Quota, message: message.into(), until: Some(until), provider: None }
 }
 
 pub static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
@@ -111,6 +114,21 @@ pub const ENRICH: &str = " Then add a few concrete visual details (setting, ligh
 Match its tone: a playful or funny request gets a lively, expressive illustration or cinematic look, not a stiff stock photo. \
 If the user names a style, use that style. Never change the subject. Stay under 80 words.";
 
+/// "Bunun gibi daha fazla": görsel girişi alan modellere giden yönerge.
+pub fn variation(prompt: &str) -> String {
+    format!(
+        "Create a new variation of this image. Keep the subject, style, colors and mood, but change the composition, \
+pose and small details so it is clearly a different picture. The image shows: {prompt}"
+    )
+}
+
+/// `data:image/png;base64,…` adresinden türü ve base64 gövdesi.
+pub fn data_url(url: &str) -> Option<(&str, &str)> {
+    let rest = url.strip_prefix("data:")?;
+    let (mime, data) = rest.split_once(";base64,")?;
+    mime.starts_with("image/").then_some((mime, data))
+}
+
 pub fn instruction(enrich: bool) -> String {
     let base = faithful(&i18n::english_name(i18n::prompt()));
     if enrich { base + ENRICH } else { base }
@@ -119,6 +137,13 @@ pub fn instruction(enrich: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn data_urls_are_split() {
+        assert_eq!(data_url("data:image/jpeg;base64,/9j/AA"), Some(("image/jpeg", "/9j/AA")));
+        assert_eq!(data_url("data:text/html;base64,PGI+"), None);
+        assert_eq!(data_url("https://x/y.png"), None);
+    }
 
     #[test]
     fn next_reset_is_in_the_future() {

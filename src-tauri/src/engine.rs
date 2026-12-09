@@ -21,6 +21,8 @@ use crate::models::{self, Package};
 
 /// Boşta kalan sunucu bu süre sonra kapanır (bellek ve ekran kartı belleği boşalsın).
 const IDLE: Duration = Duration::from_secs(180);
+/// Varyasyonda kaynak görselin ne kadar değişeceği (0 aynı, 1 bambaşka); ayar değil.
+const VARIATION_STRENGTH: f64 = 0.6;
 /// İlk açılışta model yüklemesi dahil en uzun bekleme.
 const START_LIMIT: Duration = Duration::from_secs(60);
 
@@ -68,6 +70,20 @@ impl Local {
 
     fn request(self, prompt: &str, side: u32, seed: u64) -> Value {
         let steps = if self == Local::Small { 1 } else { 4 };
+        self.body(prompt, side, seed, steps)
+    }
+
+    /// Varyasyon (img2img): kaynak görselden başlanır; güç ne kadar değişeceğini söyler.
+    /// Motor `adım × güç` kadar adım çalıştırır: SD-Turbo'da 2 × 0,6 → 1 adım.
+    fn variation(self, prompt: &str, side: u32, seed: u64, init: &str) -> Value {
+        let steps = if self == Local::Small { 2 } else { 6 };
+        let mut body = self.body(prompt, side, seed, steps);
+        body["init_images"] = json!([init]);
+        body["denoising_strength"] = json!(VARIATION_STRENGTH);
+        body
+    }
+
+    fn body(self, prompt: &str, side: u32, seed: u64, steps: u32) -> Value {
         json!({
             "prompt": prompt,
             "width": side,
@@ -247,6 +263,12 @@ pub async fn generate(app: &AppHandle, model: Local, prompt: &str, size: u32, se
     generate_with(|| paths(app), model, prompt, size, seed).await
 }
 
+/// Kaynak görselden (base64) benzer bir görsel.
+pub async fn vary(app: &AppHandle, model: Local, prompt: &str, init: &str, size: u32, seed: u64) -> Result<String, Failure> {
+    let body = model.variation(prompt, model.side(size), seed, init);
+    run(|| paths(app), model, "img2img", body).await
+}
+
 async fn generate_with(
     paths: impl FnOnce() -> Result<Paths, Failure>,
     model: Local,
@@ -254,6 +276,10 @@ async fn generate_with(
     size: u32,
     seed: u64,
 ) -> Result<String, Failure> {
+    run(paths, model, "txt2img", model.request(prompt, model.side(size), seed)).await
+}
+
+async fn run(paths: impl FnOnce() -> Result<Paths, Failure>, model: Local, endpoint: &str, body: Value) -> Result<String, Failure> {
     let mut server = SERVER.lock().await;
     let alive = server
         .as_mut()
@@ -263,8 +289,7 @@ async fn generate_with(
         *server = Some(start(&paths()?, model).await?);
     }
     let running = server.as_mut().expect("engine is running");
-    let url = format!("http://127.0.0.1:{}/sdapi/v1/txt2img", running.port);
-    let body = model.request(prompt, model.side(size), seed);
+    let url = format!("http://127.0.0.1:{}/sdapi/v1/{endpoint}", running.port);
     let response = CLIENT.post(url).json(&body).send().await;
     running.used = Instant::now();
     reap_later();
@@ -306,6 +331,11 @@ mod tests {
         assert_eq!(small["steps"], 1);
         assert_eq!(small["cfg_scale"], 1.0);
         assert_eq!(Local::Large.request("a cat", 512, 7)["steps"], 4);
+        let varied = Local::Small.variation("a cat", 512, 7, "iVBOR");
+        assert_eq!(varied["init_images"][0], "iVBOR");
+        assert_eq!(varied["denoising_strength"], VARIATION_STRENGTH);
+        // Motor en az bir adım çalıştırsın.
+        assert!(varied["steps"].as_f64().unwrap() * VARIATION_STRENGTH >= 1.0);
     }
 
     /// Motor ve küçük paket kuruluysa uçtan uca:
@@ -315,15 +345,31 @@ mod tests {
     async fn engine_end_to_end() {
         let data = PathBuf::from(std::env::var("HOME").unwrap()).join("Library/Application Support/com.kipic.desktop");
         let make = || {
-            // KIPIC_ENGINE ile başka bir motor denenir (ör. src-tauri/binaries/sd-server-x86_64-apple-darwin).
+            // KIPIC_ENGINE ile başka bir motor denenir (ör. src-tauri/binaries/sd-server-x86_64-apple-darwin),
+            // KIPIC_MODELS ile başka bir model klasörü.
             let binary = std::env::var_os("KIPIC_ENGINE").map(PathBuf::from).unwrap_or_else(|| data.join("engine").join(SERVER_NAME));
-            Ok(Paths { binary, models: data.join("models"), work: data.join("engine") })
+            let models = std::env::var_os("KIPIC_MODELS").map(PathBuf::from).unwrap_or_else(|| data.join("models"));
+            let work = std::env::temp_dir().join("kipic-engine-test");
+            Ok(Paths { binary, models, work })
         };
         for (i, prompt) in ["Laughing cockroach", "A tiny whale floating in a teacup"].iter().enumerate() {
             let started = Instant::now();
             let url = generate_with(make, Local::Small, prompt, 512, i as u64 + 1).await.expect("görsel");
             println!("{prompt}: {:?}, {} bayt", started.elapsed(), url.len());
             assert!(url.starts_with("data:image/png;base64,iVBOR"));
+            // Varyasyon: aynı sunucuda, kaynak görselden.
+            let init = url.trim_start_matches("data:image/png;base64,").to_string();
+            let started = Instant::now();
+            let body = Local::Small.variation(prompt, 512, i as u64 + 7, &init);
+            let varied = run(make, Local::Small, "img2img", body).await.expect("varyasyon");
+            println!("  varyasyon: {:?}, {} bayt", started.elapsed(), varied.len());
+            assert!(varied.starts_with("data:image/png;base64,iVBOR") && varied != url);
+            if let Some(out) = std::env::var_os("KIPIC_SHOTS") {
+                use base64::Engine as _;
+                let decode = |u: &str| base64::engine::general_purpose::STANDARD.decode(u.trim_start_matches("data:image/png;base64,")).unwrap();
+                std::fs::write(PathBuf::from(&out).join(format!("{i}-a.png")), decode(&url)).unwrap();
+                std::fs::write(PathBuf::from(&out).join(format!("{i}-b.png")), decode(&varied)).unwrap();
+            }
         }
         let mut server = SERVER.lock().await;
         let pid = server.as_ref().unwrap().child.id();

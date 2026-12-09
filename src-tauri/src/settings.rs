@@ -26,6 +26,8 @@ pub struct Settings {
     pub login: bool,
     /// Başka çevirmen yoksa istem anahtarsız MyMemory'ye gönderilebilir.
     pub free_translate: bool,
+    /// Yapıştırınca panel gizlensin mi (kapalıyken panel açık kalır, odak hedefe geçer).
+    pub hide_on_paste: bool,
 }
 
 /// Varsayılan öncelik: API'ler önce, yerel en son.
@@ -59,6 +61,7 @@ impl Default for Settings {
             onboarded: false,
             login: false,
             free_translate: true,
+            hide_on_paste: false,
         }
     }
 }

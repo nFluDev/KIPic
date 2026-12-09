@@ -17,6 +17,9 @@ mod settings;
 mod shortcut;
 mod sources;
 mod translate_service;
+mod drag;
+mod update;
+mod usage;
 
 use i18n::t;
 use settings::Settings;
@@ -139,6 +142,7 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     settings::store(&app, &settings)?;
     i18n::apply(&settings);
     label_tray(&app);
+    update::relabel();
     Ok(())
 }
 
@@ -183,7 +187,7 @@ fn quit(app: AppHandle) {
 }
 
 /// Görseller arayüzden ham PNG baytları olarak gelir.
-fn png_body(request: &Request<'_>) -> Result<Vec<u8>, String> {
+pub(crate) fn png_body(request: &Request<'_>) -> Result<Vec<u8>, String> {
     match request.body() {
         InvokeBody::Raw(bytes) if bytes.starts_with(b"\x89PNG") => Ok(bytes.clone()),
         _ => Err(t!("error.png")),
@@ -200,13 +204,17 @@ fn can_paste() -> bool {
     paste::can_send_keys()
 }
 
-/// Panel gizlenir, odak önceki uygulamaya döner, yalnızca yapıştırma tuşu gider.
+/// Odak önceki uygulamaya döner, yalnızca yapıştırma tuşu gider. `hide` ayarına göre panel
+/// gizlenir ya da açık kalır (açık kalınca odak yine hedefe geçer, panel önde durur).
 #[tauri::command]
-async fn paste(app: AppHandle) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("main") {
-        window.hide().map_err(|e| e.to_string())?;
+async fn paste(app: AppHandle, hide: Option<bool>) -> Result<(), String> {
+    let hide = hide.unwrap_or(true);
+    if hide {
+        if let Some(window) = app.get_webview_window("main") {
+            window.hide().map_err(|e| e.to_string())?;
+        }
     }
-    paste::paste_into_previous(&app)
+    paste::paste_into_previous(&app, !hide)
 }
 
 /// Dosya adı yalnız harf, rakam, tire ve noktadan oluşur; var olanın üzerine yazılmaz.
@@ -305,6 +313,7 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", t!("tray.quit"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &prefs, &PredefinedMenuItem::separator(app)?, &quit])?;
     app.manage(TrayItems([(open, "tray.open"), (prefs, "tray.settings"), (quit, "tray.quit")]));
+    app.manage(update::TrayMenu(menu.clone()));
     let builder = TrayIconBuilder::with_id("main");
     // macOS: menü çubuğuna uyan tek renkli şablon; Windows: renkli uygulama simgesi.
     #[cfg(target_os = "macos")]
@@ -323,6 +332,7 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
                 let _ = app.emit("settings", ());
             }
             "quit" => app.exit(0),
+            "update" => update::install(app),
             _ => {}
         });
     #[cfg(not(target_os = "macos"))]
@@ -346,6 +356,7 @@ pub fn run() {
     #[allow(unused_mut)]
     let mut app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![AUTOSTART_FLAG])))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -360,10 +371,13 @@ pub fn run() {
             let saved = settings::load(app.handle());
             i18n::apply(&saved);
             keys::init(app.handle());
+            models::migrate(app.handle());
+            drag::clean_all(app.handle());
             #[cfg(target_os = "macos")]
             login::refresh(app.handle());
             tray(app)?;
             show_tray(app.handle(), saved.tray);
+            update::start(app.handle());
             let shortcut = saved.shortcut.clone();
             if let Err(e) = app.global_shortcut().register(shortcut.as_str()) {
                 eprintln!("{}", t!("log.shortcut", shortcut = shortcut, error = e));
@@ -398,6 +412,10 @@ pub fn run() {
             quit,
             sources::translate,
             sources::generate,
+            sources::vary,
+            usage::usage_add,
+            usage::usage_today,
+            drag::drag_image,
             sources::engine_state,
             models::models_status,
             models::download_model,

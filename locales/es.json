@@ -28,7 +28,7 @@
   "prefs.uiSystem": "Sistema · {name}",
   "prefs.large": "Modelo local grande",
   "prefs.small": "Modelo local pequeño",
-  "prefs.localTranslate": "Traducción local (turco)",
+  "prefs.localTranslate": "Traducción local",
   "prefs.dev": "Opciones de desarrollador",
   "prefs.quit": "Salir de KIPic",
   "prefs.saveFailed": "No se pudo guardar el ajuste: {error}",
@@ -46,7 +46,7 @@
   "tip.ui": "Idioma de la interfaz y de los avisos. El idioma de tus descripciones se detecta automáticamente, no tienes que elegirlo.",
   "tip.large": "El modelo local de mayor calidad. Genera imágenes en este ordenador, sin internet y gratis, pero requiere una descarga grande la primera vez. Si lo borras, se libera espacio y la generación local usa el modelo pequeño, si está instalado.",
   "tip.small": "Un modelo local más ligero que usa menos memoria y disco: más rápido, pero con resultados más sencillos. Si lo borras, se libera espacio; si tampoco está el grande, la generación local no funcionará.",
-  "tip.localTranslate": "Traduce al inglés las descripciones en turco en este ordenador, sin enviarlas a ningún sitio. Si está desactivado o sin descargar, traduce el siguiente servicio y tu descripción se envía a él.",
+  "tip.localTranslate": "Traduce las indicaciones al inglés en este equipo sin enviarlas a internet. Se detecta el idioma; si su modelo está descargado se usa, si no traduce el siguiente servicio y la indicación va a ese servicio.",
   "tip.order": "Qué fuente se prueba primero para las imágenes. Si una falla o agota su cuota, pasa a la siguiente. Arrastra las fichas para reordenarlas.",
   "tip.translate": "Servicios que traducen tu descripción al inglés cuando la fuente de imágenes no puede hacerlo. Solo se usan los que tienen una clave añadida.",
   "dmg.title": "KIPic no está instalado",
@@ -208,5 +208,44 @@
   "log.translation": "Traducción ({source}): {prompt} -> {english}",
   "log.generateFailed": "{source} no pudo generar: {error}",
   "log.shortcut": "No se pudo registrar el atajo ({shortcut}): {error}",
-  "log.engine": "Motor local {status}: {body}"
+  "log.engine": "Motor local {status}: {body}",
+
+  "prefs.hideOnPaste": "Ocultar el panel al pegar",
+
+  "tip.hideOnPaste": "Si está activado, el panel se cierra al pegar una imagen. Si no, el panel sigue abierto; la imagen se pega igualmente y puedes pegar otra enseguida.",
+
+  "lt.title": "Idiomas de traducción local",
+  "lt.search": "Buscar idioma",
+  "lt.summary": "{count} idiomas",
+  "lt.summaryMulti": "{count} idiomas · multilingüe",
+  "lt.multiOnly": "Multilingüe",
+  "lt.choose": "Elegir idiomas",
+  "lt.multi": "Multilingüe · menor calidad",
+  "lt.multiHint": "Para idiomas sin modelo propio",
+  "lt.shared": "compartido: {names}",
+  "lt.none": "Este idioma no tiene modelo propio; se puede usar el modelo multilingüe.",
+  "lt.suggested": "sugerido",
+  "lt.installed": "Descargado",
+
+  "shot.more": "Crear más como esta",
+  "shot.pin": "Fijar",
+  "shot.unpin": "Dejar de fijar",
+  "shot.allPinned": "Todas fijadas · quita una",
+  "shot.dragFailed": "No se pudo arrastrar: {error}",
+
+  "quota.today": "hoy {count}",
+  "quota.todayHint": "Imágenes creadas hoy (día local) con este proveedor en este equipo. El proveedor no informa de la cuota restante.",
+  "quota.free.cloudflare": "Según la documentación de Cloudflare, el uso gratuito es de 10.000 neuronas al día; el gasto por imagen depende del modelo y el tamaño.",
+
+  "update.available": "Actualización disponible · {version}",
+  "update.downloading": "Descargando actualización · {percent}",
+  "update.installing": "Instalando actualización…",
+  "update.failed": "No se pudo actualizar · reintentar",
+
+  "keys.enter": "Introducir clave",
+
+  "error.hf.credit": "Se acabó el crédito de Hugging Face",
+
+  "log.varyFailed": "{source} no pudo variar la imagen, se genera desde la indicación: {error}",
+  "log.update": "Actualización: {error}"
 }

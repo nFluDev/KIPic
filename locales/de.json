@@ -28,7 +28,7 @@
   "prefs.uiSystem": "System · {name}",
   "prefs.large": "Großes lokales Modell",
   "prefs.small": "Kleines lokales Modell",
-  "prefs.localTranslate": "Lokale Übersetzung (Türkisch)",
+  "prefs.localTranslate": "Lokale Übersetzung",
   "prefs.dev": "Entwickleroptionen",
   "prefs.quit": "KIPic beenden",
   "prefs.saveFailed": "Einstellung konnte nicht gespeichert werden: {error}",
@@ -46,7 +46,7 @@
   "tip.ui": "Sprache der Oberfläche und der Meldungen. Die Sprache deiner Beschreibungen wird automatisch erkannt, du musst sie nie auswählen.",
   "tip.large": "Das lokale Modell mit der besten Qualität. Es erzeugt Bilder auf diesem Computer, offline und kostenlos, braucht beim ersten Mal aber einen großen Download. Löschst du es, wird Platz frei und die lokale Erzeugung nutzt das kleine Modell, falls installiert.",
   "tip.small": "Ein leichteres lokales Modell mit weniger Speicher- und Platzbedarf: schneller, aber schlichtere Ergebnisse. Löschst du es, wird Platz frei; fehlt auch das große Modell, funktioniert die lokale Erzeugung nicht.",
-  "tip.localTranslate": "Übersetzt türkische Beschreibungen auf diesem Computer ins Englische, ohne sie irgendwohin zu senden. Ist die Option aus oder nicht geladen, übersetzt der nächste Dienst und deine Beschreibung wird dorthin gesendet.",
+  "tip.localTranslate": "Übersetzt Eingaben auf diesem Computer ins Englische, ohne sie ins Internet zu senden. Die Sprache wird erkannt; ist ihr Modell geladen, wird es genutzt, sonst übersetzt der nächste Dienst und die Eingabe geht an ihn.",
   "tip.order": "Welche Quelle für Bilder zuerst versucht wird. Fällt eine aus oder ist ihr Kontingent aufgebraucht, übernimmt die nächste. Ziehe die Chips, um die Reihenfolge zu ändern.",
   "tip.translate": "Dienste, die deine Beschreibung ins Englische übersetzen, wenn die Bildquelle das nicht selbst kann. Genutzt werden nur Dienste mit hinterlegtem Schlüssel.",
   "dmg.title": "KIPic ist nicht installiert",
@@ -208,5 +208,44 @@
   "log.translation": "Übersetzung ({source}): {prompt} -> {english}",
   "log.generateFailed": "{source} konnte nicht erzeugen: {error}",
   "log.shortcut": "Tastenkürzel konnte nicht registriert werden ({shortcut}): {error}",
-  "log.engine": "Lokale Engine {status}: {body}"
+  "log.engine": "Lokale Engine {status}: {body}",
+
+  "prefs.hideOnPaste": "Panel nach dem Einfügen ausblenden",
+
+  "tip.hideOnPaste": "Wenn aktiv, schließt sich das Panel nach dem Einfügen. Wenn aus, bleibt es offen; das Bild wird trotzdem eingefügt und du kannst sofort ein weiteres einfügen.",
+
+  "lt.title": "Sprachen der lokalen Übersetzung",
+  "lt.search": "Sprache suchen",
+  "lt.summary": "{count} Sprachen",
+  "lt.summaryMulti": "{count} Sprachen · mehrsprachig",
+  "lt.multiOnly": "Mehrsprachig",
+  "lt.choose": "Sprachen wählen",
+  "lt.multi": "Mehrsprachig · geringere Qualität",
+  "lt.multiHint": "Für Sprachen ohne eigenes Modell",
+  "lt.shared": "geteilt: {names}",
+  "lt.none": "Für diese Sprache gibt es kein eigenes Modell; das mehrsprachige Modell kann genutzt werden.",
+  "lt.suggested": "empfohlen",
+  "lt.installed": "Geladen",
+
+  "shot.more": "Mehr davon erzeugen",
+  "shot.pin": "Anheften",
+  "shot.unpin": "Lösen",
+  "shot.allPinned": "Alle Plätze angeheftet · löse einen",
+  "shot.dragFailed": "Ziehen fehlgeschlagen: {error}",
+
+  "quota.today": "heute {count}",
+  "quota.todayHint": "Heute (Ortszeit) auf diesem Computer mit diesem Anbieter erzeugte Bilder. Das verbleibende Kontingent meldet der Anbieter nicht.",
+  "quota.free.cloudflare": "Laut Cloudflare-Doku sind 10.000 Neuronen pro Tag kostenlos; der Verbrauch pro Bild hängt von Modell und Größe ab.",
+
+  "update.available": "Update verfügbar · {version}",
+  "update.downloading": "Update wird geladen · {percent}",
+  "update.installing": "Update wird installiert…",
+  "update.failed": "Update fehlgeschlagen · erneut versuchen",
+
+  "keys.enter": "Schlüssel eingeben",
+
+  "error.hf.credit": "Hugging-Face-Guthaben aufgebraucht",
+
+  "log.varyFailed": "{source} konnte das Bild nicht variieren, erzeuge aus der Eingabe: {error}",
+  "log.update": "Update: {error}"
 }

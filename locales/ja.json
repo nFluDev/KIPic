@@ -28,7 +28,7 @@
   "prefs.uiSystem": "システム · {name}",
   "prefs.large": "大きいローカルモデル",
   "prefs.small": "小さいローカルモデル",
-  "prefs.localTranslate": "ローカル翻訳（トルコ語）",
+  "prefs.localTranslate": "ローカル翻訳",
   "prefs.dev": "開発者向けオプション",
   "prefs.quit": "KIPic を終了",
   "prefs.saveFailed": "設定を保存できませんでした: {error}",
@@ -46,7 +46,7 @@
   "tip.ui": "画面と通知の言語です。プロンプトの言語は自動で判別されるので、選ぶ必要はありません。",
   "tip.large": "最も高品質なローカルモデルです。このコンピュータ上で、オフラインかつ無料で画像を生成しますが、初回は大きなダウンロードが必要です。削除すると容量が空き、小さいモデルがあればローカル生成はそちらに切り替わります。",
   "tip.small": "メモリとディスクの使用量が少ない軽量なローカルモデルです。速い代わりに、結果はシンプルになります。削除すると容量が空きますが、大きいモデルもない場合はローカル生成が使えません。",
-  "tip.localTranslate": "トルコ語のプロンプトを、外部に送信せずこのコンピュータ上で英語に翻訳します。オフまたは未ダウンロードの場合は次の翻訳サービスが使われ、プロンプトがそのサービスに送信されます。",
+  "tip.localTranslate": "プロンプトをインターネットに送らず、このコンピューターで英語に翻訳します。言語は自動判定され、その言語のモデルがあれば使います。なければ次のサービスが翻訳し、プロンプトはそのサービスに送られます。",
   "tip.order": "画像の生成でどのソースを先に試すかを決めます。エラーや使用枠の上限に達すると、次のソースに切り替わります。チップをドラッグして並べ替えてください。",
   "tip.translate": "画像ソースが自分では翻訳できないときに、プロンプトを英語に翻訳するサービスです。キーを追加したものだけが使われます。",
   "dmg.title": "KIPic はインストールされていません",
@@ -208,5 +208,44 @@
   "log.translation": "翻訳（{source}）: {prompt} -> {english}",
   "log.generateFailed": "{source} が生成できませんでした: {error}",
   "log.shortcut": "ショートカットを登録できませんでした（{shortcut}）: {error}",
-  "log.engine": "ローカルエンジン {status}: {body}"
+  "log.engine": "ローカルエンジン {status}: {body}",
+
+  "prefs.hideOnPaste": "貼り付け後にパネルを隠す",
+
+  "tip.hideOnPaste": "オンにすると画像を貼り付けた後パネルが閉じます。オフならパネルは開いたままで、画像は貼り付けられ、続けて別の画像も貼り付けられます。",
+
+  "lt.title": "ローカル翻訳の言語",
+  "lt.search": "言語を検索",
+  "lt.summary": "{count} 言語",
+  "lt.summaryMulti": "{count} 言語 · 多言語",
+  "lt.multiOnly": "多言語",
+  "lt.choose": "言語を選ぶ",
+  "lt.multi": "多言語 · 品質は低め",
+  "lt.multiHint": "専用モデルがない言語向け",
+  "lt.shared": "共通: {names}",
+  "lt.none": "この言語の専用モデルはありません。多言語モデルを使えます。",
+  "lt.suggested": "おすすめ",
+  "lt.installed": "ダウンロード済み",
+
+  "shot.more": "これに似た画像をもっと",
+  "shot.pin": "固定",
+  "shot.unpin": "固定を解除",
+  "shot.allPinned": "すべて固定中 · 1つ解除してください",
+  "shot.dragFailed": "ドラッグできません: {error}",
+
+  "quota.today": "今日 {count}",
+  "quota.todayHint": "今日（現地日付）このコンピューターでこのプロバイダーで作った画像の数。残りの上限はプロバイダーから通知されません。",
+  "quota.free.cloudflare": "Cloudflare のドキュメントによると無料枠は1日10,000ニューロン。1枚あたりの消費はモデルとサイズで変わります。",
+
+  "update.available": "アップデートあり · {version}",
+  "update.downloading": "アップデートをダウンロード中 · {percent}",
+  "update.installing": "アップデートをインストール中…",
+  "update.failed": "アップデートに失敗 · 再試行",
+
+  "keys.enter": "キーを入力",
+
+  "error.hf.credit": "Hugging Face のクレジットが尽きました",
+
+  "log.varyFailed": "{source} は画像のバリエーションに失敗、プロンプトから生成: {error}",
+  "log.update": "アップデート: {error}"
 }

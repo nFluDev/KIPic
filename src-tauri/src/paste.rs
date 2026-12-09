@@ -12,12 +12,18 @@ use tauri::AppHandle;
 
 use crate::i18n::t;
 
-pub use imp::{can_send_keys, remember_front_app, restore_focus, write_png};
+pub use imp::{can_send_keys, remember_front_app, write_png};
+
+/// Odak önceki uygulamaya döner; panel gizlenir.
+pub fn restore_focus(app: &AppHandle) {
+    imp::restore_focus(app, true);
+}
 
 /// Odak önceki uygulamaya geçince yapıştırma tuşunu gönderir.
 /// Panel bu çağrıdan önce gizlenmiş olmalı.
-pub fn paste_into_previous(app: &AppHandle) -> Result<(), String> {
-    restore_focus(app);
+/// `keep_open`: panel ekranda kalır (macOS'ta uygulama gizlenmez, yalnız etkinliği bırakır).
+pub fn paste_into_previous(app: &AppHandle, keep_open: bool) -> Result<(), String> {
+    imp::restore_focus(app, !keep_open);
     let deadline = Instant::now() + Duration::from_millis(1500);
     while imp::front_is_ours() {
         if Instant::now() > deadline {
@@ -158,10 +164,16 @@ mod imp {
 
     /// Uygulamayı gizlemek, macOS'un odağı son kullanılan uygulamaya vermesini
     /// sağlar; hatırlanan uygulama varsa ayrıca o öne alınır.
-    pub fn restore_focus(app: &AppHandle) {
+    pub fn restore_focus(app: &AppHandle, hide: bool) {
         let pid = PREVIOUS.load(Ordering::Relaxed);
         let _ = on_main(app, move |mtm| {
-            NSApplication::sharedApplication(mtm).hide(None);
+            let ns_app = NSApplication::sharedApplication(mtm);
+            // Gizlemek bütün pencereleri kapatır; panel açık kalacaksa yalnız etkinlik bırakılır.
+            if hide {
+                ns_app.hide(None);
+            } else {
+                ns_app.deactivate();
+            }
             if pid > 0 {
                 if let Some(prev) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) {
                     if !prev.isTerminated() {
@@ -263,7 +275,7 @@ mod imp {
         true
     }
 
-    pub fn restore_focus(_app: &AppHandle) {
+    pub fn restore_focus(_app: &AppHandle, _hide: bool) {
         let raw = PREVIOUS.load(Ordering::Relaxed);
         if raw == 0 {
             return;
@@ -314,6 +326,6 @@ mod imp {
     pub fn can_send_keys() -> bool {
         false
     }
-    pub fn restore_focus(_app: &AppHandle) {}
+    pub fn restore_focus(_app: &AppHandle, _hide: bool) {}
     pub fn send_paste() {}
 }

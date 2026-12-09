@@ -23,5 +23,11 @@
     "shortDescription": "Text to image, pasted straight into the chat box",
     "macOS": { "signingIdentity": "-" },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY1MkI0QzUzOUQ2RDk2OTIKUldTU2xtMmRVMHdyWmR6WXdhNmZ3enpjV1lkVG1iL0lqOSt1djVESHFnZWpORHRmV3F2N3MvVkEK",
+      "requireSignedVersion": true
+    }
   }
 }

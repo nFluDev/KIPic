@@ -28,7 +28,7 @@
   "prefs.uiSystem": "系统 · {name}",
   "prefs.large": "大型本地模型",
   "prefs.small": "小型本地模型",
-  "prefs.localTranslate": "本地翻译（土耳其语）",
+  "prefs.localTranslate": "本地翻译",
   "prefs.dev": "开发者选项",
   "prefs.quit": "退出 KIPic",
   "prefs.saveFailed": "无法保存设置：{error}",
@@ -46,7 +46,7 @@
   "tip.ui": "界面和通知使用的语言。提示词的语言会自动识别，无需选择。",
   "tip.large": "质量最好的本地模型。在这台电脑上离线、免费生成图片，但首次需要下载较大的文件。删除后会释放空间；如果已安装小型模型，本地生成会改用它。",
   "tip.small": "更轻量的本地模型，占用内存和磁盘更少：速度更快，但结果更简单。删除后会释放空间；若大型模型也没有，本地生成将无法使用。",
-  "tip.localTranslate": "在这台电脑上把土耳其语提示词翻译成英文，不会发送到任何地方。关闭或未下载时，由下一个翻译服务处理，提示词会发送给它。",
+  "tip.localTranslate": "在本机将提示词翻译成英文，不发送到网络。会自动识别语言；若已下载该语言的模型则使用它，否则由下一个服务翻译，提示词会发送给该服务。",
   "tip.order": "生成图片时优先尝试哪个来源。某个来源出错或额度用完时，会自动换下一个。拖动标签即可调整顺序。",
   "tip.translate": "当图片来源自己无法翻译时，把提示词翻译成英文的服务。只会使用已添加密钥的服务。",
   "dmg.title": "KIPic 尚未安装",
@@ -208,5 +208,44 @@
   "log.translation": "翻译（{source}）：{prompt} -> {english}",
   "log.generateFailed": "{source} 无法生成：{error}",
   "log.shortcut": "无法注册快捷键（{shortcut}）：{error}",
-  "log.engine": "本地引擎 {status}：{body}"
+  "log.engine": "本地引擎 {status}：{body}",
+
+  "prefs.hideOnPaste": "粘贴后隐藏面板",
+
+  "tip.hideOnPaste": "开启时，粘贴图片后面板会关闭。关闭时面板保持打开；图片照常粘贴到聊天框，还可以马上再粘贴一张。",
+
+  "lt.title": "本地翻译语言",
+  "lt.search": "搜索语言",
+  "lt.summary": "{count} 种语言",
+  "lt.summaryMulti": "{count} 种语言 · 多语言",
+  "lt.multiOnly": "多语言",
+  "lt.choose": "选择语言",
+  "lt.multi": "多语言 · 质量较低",
+  "lt.multiHint": "用于没有专用模型的语言",
+  "lt.shared": "共用：{names}",
+  "lt.none": "该语言没有专用模型，可使用多语言模型。",
+  "lt.suggested": "推荐",
+  "lt.installed": "已下载",
+
+  "shot.more": "生成更多类似图片",
+  "shot.pin": "固定",
+  "shot.unpin": "取消固定",
+  "shot.allPinned": "全部已固定 · 请取消一个",
+  "shot.dragFailed": "无法拖动：{error}",
+
+  "quota.today": "今天 {count}",
+  "quota.todayHint": "今天（本地日期）在本机用该服务生成的图片数。服务商不提供剩余额度。",
+  "quota.free.cloudflare": "根据 Cloudflare 文档，免费额度为每天 10,000 神经元；每张图片的消耗取决于模型和尺寸。",
+
+  "update.available": "有可用更新 · {version}",
+  "update.downloading": "正在下载更新 · {percent}",
+  "update.installing": "正在安装更新…",
+  "update.failed": "更新失败 · 重试",
+
+  "keys.enter": "输入密钥",
+
+  "error.hf.credit": "Hugging Face 额度已用完",
+
+  "log.varyFailed": "{source} 无法基于图片变体，改用提示词生成：{error}",
+  "log.update": "更新：{error}"
 }

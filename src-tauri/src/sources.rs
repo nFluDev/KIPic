@@ -9,12 +9,13 @@
 //! algılanır (language.rs), İngilizceyse çevrilmez. Gemini ve OpenAI görsel modelleri her
 //! dili kendileri anlar; zenginleştirme açıksa kendi metin modelleri yazar. Cloudflare kendi
 //! dil modeliyle çevirir. Hugging Face'in kendi çevirisi yok: sırayla anahtarlı metin
-//! modelleri, DeepL, yerel çeviri (Türkçe), anahtarsız ücretsiz çeviri (MyMemory).
+//! modelleri, DeepL, yerel çeviri (algılanan dil için kurulu model), anahtarsız ücretsiz çeviri (MyMemory).
 //! Yerel üretimde önce yerel çeviri ve DeepL, sonra metin modelleri, en son MyMemory.
 
 use std::{
     collections::hash_map::RandomState,
     hash::{BuildHasher, Hasher},
+    sync::Mutex,
 };
 
 use serde::{Deserialize, Serialize};
@@ -26,7 +27,7 @@ use crate::i18n::t;
 use crate::net::{fail, Failure, Kind};
 use crate::{cloudflare, deepl, gemini, huggingface, language, mymemory, openai, settings, translate_service};
 
-#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
     Gemini,
@@ -133,16 +134,15 @@ async fn by_deepl(line: &str) -> Option<String> {
 }
 
 /// Kendi çevirisi olmayan kaynak için en iyi çevirmen. Yerel öncelikliyse önce yerel
-/// çeviri (yalnız Türkçe) ve DeepL; sonra öncelik sırasındaki anahtarlı metin modelleri
-/// (zenginleştirebilen); sonra DeepL ve yerel çeviri; en son anahtarsız MyMemory.
-/// Hiçbiri olmazsa istem olduğu gibi gider.
+/// çeviri (algılanan dil için kurulu model varsa) ve DeepL; sonra öncelik sırasındaki
+/// anahtarlı metin modelleri (zenginleştirebilen); sonra DeepL ve yerel çeviri; en son
+/// anahtarsız MyMemory. Hiçbiri olmazsa istem olduğu gibi gider.
 async fn any_translation(app: &AppHandle, line: &str, enrich: bool, local_first: bool) -> String {
     let from = language::source(line);
-    // opus-mt yalnız Türkçeden çevirir.
-    let local = translate_service::available(app) && from == "tr";
+    let local = translate_service::model_for(app, from);
     if local_first {
-        if local {
-            if let Some(english) = attempt("opus-mt", translate_service::translate(app, line).await) {
+        if let Some(model) = local {
+            if let Some(english) = attempt("opus-mt", translate_service::translate(app, model, line).await) {
                 return english;
             }
         }
@@ -164,8 +164,8 @@ async fn any_translation(app: &AppHandle, line: &str, enrich: bool, local_first:
         if let Some(english) = by_deepl(line).await {
             return english;
         }
-        if local {
-            if let Some(english) = attempt("opus-mt", translate_service::translate(app, line).await) {
+        if let Some(model) = local {
+            if let Some(english) = attempt("opus-mt", translate_service::translate(app, model, line).await) {
                 return english;
             }
         }
@@ -248,10 +248,14 @@ async fn generate_one(app: &AppHandle, source: Source, prompt: &str, size: u32, 
     .await
 }
 
+/// Her çağrıda farklı tohum: aynı istemden farklı görseller çıksın.
+fn new_seed() -> u64 {
+    RandomState::new().build_hasher().finish() % 2_147_483_647
+}
+
 #[tauri::command]
 pub async fn generate(app: AppHandle, prompt: String, size: u32, source: Source) -> Result<Image, Failure> {
-    // Her çağrıda farklı tohum: aynı istemden farklı görseller çıksın.
-    let seed = RandomState::new().build_hasher().finish() % 2_147_483_647;
+    let seed = new_seed();
     let list = order(&app).await;
     if list.is_empty() {
         return Err(nothing_usable(&app).await);
@@ -268,6 +272,55 @@ pub async fn generate(app: AppHandle, prompt: String, size: u32, source: Source)
         }
     }
     Err(first_error.unwrap_or_else(|| fail(Kind::Other, t!("error.noSource"))))
+}
+
+/// Görsel girişini desteklemediği anlaşılan kaynaklar; oturum boyunca doğrudan yedek yol.
+static NO_VARIATION: Mutex<Vec<Source>> = Mutex::new(Vec::new());
+
+/// Hugging Face'teki FLUX.1 schnell (fal) görsel almaz: her zaman yedek yol.
+fn varies(source: Source) -> bool {
+    source != Source::Huggingface && !NO_VARIATION.lock().unwrap_or_else(|e| e.into_inner()).contains(&source)
+}
+
+async fn vary_one(app: &AppHandle, source: Source, image: &str, prompt: &str, size: u32, seed: u64) -> Result<String, Failure> {
+    use base64::Engine as _;
+    let (mime, data) = crate::net::data_url(image).ok_or_else(|| fail(Kind::Other, t!("error.png")))?;
+    let Some(provider) = source.provider() else {
+        let local = if source == Source::Large { Local::Large } else { Local::Small };
+        return engine::vary(app, local, prompt, data, size, seed).await;
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| fail(Kind::Other, t!("error.png")))?;
+    keys::with_keys(provider, |key| {
+        let (prompt, mime, data, bytes) = (prompt.to_string(), mime.to_string(), data.to_string(), bytes.clone());
+        async move {
+            match provider {
+                Provider::Gemini => gemini::vary(key, prompt, mime, data).await,
+                Provider::Openai => openai::vary(key, prompt, bytes, mime, size).await,
+                Provider::Cloudflare => cloudflare::vary(key, prompt, bytes, mime, size, seed).await,
+                Provider::Huggingface | Provider::Deepl => Err(fail(Kind::Other, t!("error.noSource"))),
+            }
+        }
+    })
+    .await
+}
+
+/// "Bunun gibi daha fazla": kaynak görsel girişini destekliyorsa görselden üretir. Desteklemiyorsa
+/// ya da bu yol hata verirse aynı istem yeni tohumla üretilir (kullanıcıya hata gösterilmez).
+#[tauri::command]
+pub async fn vary(app: AppHandle, image: String, prompt: String, size: u32, source: Source) -> Result<Image, Failure> {
+    if varies(source) && order(&app).await.contains(&source) {
+        match vary_one(&app, source, &image, &prompt, size, new_seed()).await {
+            Ok(data) => return Ok(Image { data, source }),
+            Err(e) => {
+                eprintln!("{}", t!("log.varyFailed", source = format!("{source:?}"), error = e.message));
+                // Kota ve anahtar sorunu geçicidir; diğer hatalarda bu kaynak bir daha denenmez.
+                if e.kind == Kind::Other {
+                    NO_VARIATION.lock().unwrap_or_else(|e| e.into_inner()).push(source);
+                }
+            }
+        }
+    }
+    generate(app, prompt, size, source).await
 }
 
 /// Ayarlar sayfası için: motor var mı, indirilebilir mi.

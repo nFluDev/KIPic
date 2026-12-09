@@ -9,7 +9,7 @@ use whatlang::{Detector, Lang, Script};
 use crate::i18n;
 
 /// ISO 639-3 → 639-1; çevirmenler (m2m100, MyMemory, opus-mt) iki harfli kod ister.
-fn two_letter(lang: Lang) -> &'static str {
+pub(crate) fn two_letter(lang: Lang) -> &'static str {
     use Lang::*;
     match lang {
         Epo => "eo", Eng => "en", Rus => "ru", Cmn => "zh", Spa => "es", Por => "pt", Ita => "it",

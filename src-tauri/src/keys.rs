@@ -251,7 +251,11 @@ where
             }
         }
     }
-    Err(first.unwrap_or_else(|| fail(Kind::Key, t!("error.noKey", provider = provider.name()))))
+    let mut error = first.unwrap_or_else(|| fail(Kind::Key, t!("error.noKey", provider = provider.name())));
+    if error.kind == Kind::Key {
+        error.provider = Some(provider);
+    }
+    Err(error)
 }
 
 // ---- Arayüz ----

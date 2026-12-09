@@ -25,7 +25,7 @@ fn explain(status: u16, body: &Value) -> Failure {
         .or(body["detail"].as_str())
         .unwrap_or("");
     match status {
-        402 => quota("Hugging Face kredisi bitti", net::after(3600)),
+        402 => quota(t!("error.hf.credit"), net::after(3600)),
         429 => quota(t!("error.busy", provider = "Hugging Face"), net::after(60)),
         401 | 403 => fail(Kind::Key, t!("error.hf.key")),
         _ if message.to_lowercase().contains("nsfw") => fail(Kind::Other, t!("error.blocked")),

@@ -28,7 +28,7 @@
   "prefs.uiSystem": "Sistem · {name}",
   "prefs.large": "Büyük yerel model",
   "prefs.small": "Küçük yerel model",
-  "prefs.localTranslate": "Yerel çeviri (Türkçe)",
+  "prefs.localTranslate": "Yerel çeviri",
   "prefs.dev": "Geliştirici seçenekleri",
   "prefs.quit": "KIPic'ten çık",
   "prefs.saveFailed": "Ayar kaydedilemedi: {error}",
@@ -46,7 +46,7 @@
   "tip.ui": "Arayüzün ve bildirimlerin dili. İstemlerin dili ayrıca kendiliğinden algılanır; yazdığın dili seçmene gerek yok.",
   "tip.large": "En iyi kaliteyi veren yerel model. Görseli bu bilgisayarda, internetsiz ve ücretsiz üretir; ilk seferde büyük bir indirme ister. Silersen yer açılır; küçük model kuruluysa yerel üretim onunla sürer.",
   "tip.small": "Daha az bellek ve disk kullanan hafif yerel model: daha hızlı ama daha sade sonuçlar. Silersen yer açılır; büyük model de yoksa yerel üretim çalışmaz.",
-  "tip.localTranslate": "Türkçe istemleri internete göndermeden bu bilgisayarda İngilizceye çevirir. Kapalıysa ya da indirilmemişse çeviriyi sıradaki servis yapar ve istem o servise gider.",
+  "tip.localTranslate": "İstemleri internete göndermeden bu bilgisayarda İngilizceye çevirir. İstemin dili algılanır; o dilin modeli indirilmişse o kullanılır, yoksa çeviriyi sıradaki servis yapar ve istem o servise gider.",
   "tip.order": "Görsel üretiminde hangi kaynağın önce deneneceği. Biri hata verir ya da kotası dolarsa sıradakine geçilir. Çipleri sürükleyerek sırala.",
   "tip.translate": "Görsel kaynağının kendi çevirisi yoksa istemi İngilizceye çeviren servisler. Yalnız anahtarı eklenmiş olanlar kullanılır.",
   "dmg.title": "KIPic kurulu değil",
@@ -208,5 +208,44 @@
   "log.translation": "Çeviri ({source}): {prompt} -> {english}",
   "log.generateFailed": "{source} üretemedi: {error}",
   "log.shortcut": "Kısayol kaydedilemedi ({shortcut}): {error}",
-  "log.engine": "Yerel motor {status}: {body}"
+  "log.engine": "Yerel motor {status}: {body}",
+
+  "prefs.hideOnPaste": "Yapıştırınca paneli gizle",
+
+  "tip.hideOnPaste": "Açıksa görsel yapıştırılınca panel kapanır. Kapalıysa panel açık kalır; görsel yine sohbet kutusuna yapıştırılır, başka bir görseli de hemen yapıştırabilirsin.",
+
+  "lt.title": "Yerel çeviri dilleri",
+  "lt.search": "Dil ara",
+  "lt.summary": "{count} dil",
+  "lt.summaryMulti": "{count} dil · çok dilli",
+  "lt.multiOnly": "Çok dilli",
+  "lt.choose": "Dil seç",
+  "lt.multi": "Çok dilli · daha düşük kalite",
+  "lt.multiHint": "Kendi modeli olmayan diller için",
+  "lt.shared": "ortak: {names}",
+  "lt.none": "Bu dilin kendi modeli yok; çok dilli model kullanılabilir.",
+  "lt.suggested": "önerilen",
+  "lt.installed": "İndirildi",
+
+  "shot.more": "Bunun gibi daha fazla üret",
+  "shot.pin": "Sabitle",
+  "shot.unpin": "Sabitlemeyi kaldır",
+  "shot.allPinned": "Bütün kareler sabit · birini çöz",
+  "shot.dragFailed": "Sürüklenemedi: {error}",
+
+  "quota.today": "bugün {count}",
+  "quota.todayHint": "Bu bilgisayarda bugün (yerel gün) bu sağlayıcıyla üretilen görsel sayısı. Kalan kotayı sağlayıcı bildirmez.",
+  "quota.free.cloudflare": "Cloudflare belgelerine göre ücretsiz kullanım günde 10.000 nöron; görsel başına harcama modele ve boyuta göre değişir.",
+
+  "update.available": "Güncelleme var · {version}",
+  "update.downloading": "Güncelleme iniyor · {percent}",
+  "update.installing": "Güncelleme kuruluyor…",
+  "update.failed": "Güncelleme kurulamadı · yeniden dene",
+
+  "keys.enter": "Anahtarı gir",
+
+  "error.hf.credit": "Hugging Face kredisi bitti",
+
+  "log.varyFailed": "{source} görselden çeşitleme yapamadı, istemle üretiliyor: {error}",
+  "log.update": "Güncelleme: {error}"
 }

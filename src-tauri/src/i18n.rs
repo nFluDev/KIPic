@@ -49,6 +49,7 @@ pub fn resolve(setting: &str) -> &'static str {
 }
 
 /// Ayarlar henüz yokken (uygulama kurulurken) sistem dili.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn use_system() {
     let code = system();
     *UI.write().unwrap_or_else(|e| e.into_inner()) = code;

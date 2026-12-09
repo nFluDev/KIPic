@@ -119,6 +119,22 @@ pub async fn generate(key: Key, prompt: String) -> Result<String, Failure> {
     image_of(&value)
 }
 
+/// Varyasyon: kaynak görsel ve istem birlikte gider; model görseli düzenleyerek yeni bir kare verir.
+pub async fn vary(key: Key, prompt: String, mime: String, data: String) -> Result<String, Failure> {
+    let body = json!({
+        "contents": [{ "role": "user", "parts": [
+            { "inlineData": { "mimeType": mime, "data": data } },
+            { "text": net::variation(&prompt) },
+        ] }],
+        "generationConfig": {
+            "responseModalities": ["IMAGE"],
+            "imageConfig": { "aspectRatio": "1:1", "imageSize": "1K" },
+        },
+    });
+    let value = call(&key, &IMAGE_MODELS, body, true).await?;
+    image_of(&value)
+}
+
 fn image_of(value: &Value) -> Result<String, Failure> {
     for part in parts(value) {
         let inline = if part["inlineData"].is_object() { &part["inlineData"] } else { &part["inline_data"] };

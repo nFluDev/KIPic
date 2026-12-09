@@ -121,11 +121,56 @@ pub async fn generate(key: Key, prompt: String, size: u32) -> Result<String, Fai
         "output_compression": 92,
     });
     let value = call(&key, "/images/generations", &IMAGE_MODELS, body, true).await?;
+    image_of(&value)
+}
+
+fn image_of(value: &Value) -> Result<String, Failure> {
     let data = value["data"][0]["b64_json"]
         .as_str()
         .ok_or_else(|| fail(Kind::Other, t!("error.noImage", provider = "OpenAI")))?;
     let mime = if data.starts_with("iVBOR") { "png" } else { "jpeg" };
     Ok(format!("data:image/{mime};base64,{data}"))
+}
+
+/// Varyasyon: `/images/edits` kaynak görseli alır (multipart); model adı tanınmazsa sıradaki.
+pub async fn vary(key: Key, prompt: String, image: Vec<u8>, mime: String, size: u32) -> Result<String, Failure> {
+    let quality = if size <= 512 { "low" } else { "medium" };
+    let ext = if mime == "image/png" { "png" } else { "jpg" };
+    let mut last = fail(Kind::Other, t!("error.noModel", provider = "OpenAI"));
+    for model in IMAGE_MODELS {
+        let part = reqwest::multipart::Part::bytes(image.clone())
+            .file_name(format!("image.{ext}"))
+            .mime_str(&mime)
+            .map_err(|e| fail(Kind::Other, e.to_string()))?;
+        let form = reqwest::multipart::Form::new()
+            .text("model", model)
+            .text("prompt", net::variation(&prompt))
+            .text("n", "1")
+            .text("size", "1024x1024")
+            .text("quality", quality)
+            .text("output_format", "jpeg")
+            .part("image[]", part);
+        let response = CLIENT
+            .post(format!("{BASE}/images/edits"))
+            .bearer_auth(&key.token)
+            .multipart(form)
+            .timeout(net::IMAGE_TIMEOUT)
+            .send()
+            .await
+            .map_err(|e| network("OpenAI", e))?;
+        let status = response.status().as_u16();
+        let retry = response.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<f64>().ok()).map(|s| s.ceil() as u64);
+        let value: Value = response.json().await.unwrap_or(Value::Null);
+        if (200..300).contains(&status) {
+            return image_of(&value);
+        }
+        if unknown_model(status, &value) {
+            continue;
+        }
+        last = explain(status, &value, retry);
+        break;
+    }
+    Err(last)
 }
 
 /// Model listesi ücretsizdir; anahtarı sınar.
