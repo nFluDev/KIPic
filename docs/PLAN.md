@@ -28,7 +28,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 | 4.5 | Diller: arayüz, hatalar, tepsi menüsü ve loglar 8 dilde; ortak çeviri dosyaları | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda) |
 | 5 | Paketleme: macOS ve Windows kurulum dosyaları; her dilden çeviri (DeepL, MyMemory) | Opus 5.5 | medium | bitti (kurulu uygulama denemesi kullanıcıda; Windows denenmedi) |
 | 6 | Çok dilli yerel çeviri, görsel etkileşimleri (daha fazla, sabitle, sürükle), geçmiş, kota, yerinde güncelleme | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda; CI ve Windows denenmedi) |
-| 7 | Yayın: GitHub, lisans, sürüm sertifikası, CI sırları, 0.2.0, uçtan uca güncelleme | Opus 5.5 | high | sürüyor |
+| 7 | Yayın: GitHub, lisans, sürüm sertifikası, CI sırları, 0.2.0-0.2.2, güncelleme, Apple Silicon | Opus 5.5 | high | bitti (macOS; Windows paketi CI'sız yol bekliyor, kullanıcı denemeleri açık) |
 
 Faz 1 kararları:
 - Görsel arayüzde PNG'ye çevrilir (SVG dahil), Rust'a ham bayt olarak gider. macOS'ta panoya PNG + TIFF yazılır; Windows'ta arboard (CF_DIB).
@@ -185,6 +185,11 @@ Faz 7 kararları (yayın):
   denenmemişti). Artık `motor-derle.sh arm64` ile bu Intel Mac'te statik çapraz derlenir (macOS 12+); `motor-indir.sh` silindi.
 - Menü çubuğu simgesi kapalıyken güncelleme hiç görünmüyordu: yeni sürüm bulununca panel ilk açılışta bir kez
   "Güncelleme var · 0.x.y [Kur]" bildirimi gösterir (`update_pending`, `install_update`; önizleme `?guncelleme`).
+- Yayında (2026-12-09): v0.2.0 ve v0.2.1 (Intel), v0.2.2 (Intel + Apple Silicon, `npm run surum` ile; taslak denetlendi:
+  6 parça + latest.json, iki platform, arm64 ikililer, imza gereksinimi aynı, macOS 12+). Windows paketi hiç üretilmedi.
+- Henüz denenmedi (kullanıcı): menüden 0.2.0 → 0.2.1 güncellemesi ve sonrasında izin/tek kopya/sistemle başlat;
+  0.2.1 → 0.2.2 (ertesi gün, günlük denetim); paneldeki "Kur" bildirimi (0.2.2'den sonraki ilk sürümde görülür);
+  Apple Silicon paketi (makine yok); Windows.
 - CI: Intel motoru önbelleğe alınır, Intel runner'da ninja kurulur, DMG yalnız Developer ID ile imzalanır (Tauri'nin
   geçici anahtar zinciri o anda silinmiş olur).
 
