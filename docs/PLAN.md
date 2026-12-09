@@ -28,6 +28,7 @@ Kısayolla açılan küçük pencere: metni yaz, 1-4 görsel üret, tıkla, sohb
 | 4.5 | Diller: arayüz, hatalar, tepsi menüsü ve loglar 8 dilde; ortak çeviri dosyaları | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda) |
 | 5 | Paketleme: macOS ve Windows kurulum dosyaları; her dilden çeviri (DeepL, MyMemory) | Opus 5.5 | medium | bitti (kurulu uygulama denemesi kullanıcıda; Windows denenmedi) |
 | 6 | Çok dilli yerel çeviri, görsel etkileşimleri (daha fazla, sabitle, sürükle), geçmiş, kota, yerinde güncelleme | Opus 5.5 | high | bitti (uygulama içi deneme kullanıcıda; CI ve Windows denenmedi) |
+| 7 | Yayın: GitHub, lisans, sürüm sertifikası, CI sırları, 0.2.0, uçtan uca güncelleme | Opus 5.5 | high | sürüyor |
 
 Faz 1 kararları:
 - Görsel arayüzde PNG'ye çevrilir (SVG dahil), Rust'a ham bayt olarak gider. macOS'ta panoya PNG + TIFF yazılır; Windows'ta arboard (CF_DIB).
@@ -154,6 +155,31 @@ Faz 6 kararları (çok dilli yerel çeviri, görsel etkileşimleri, güncelleme)
 - Güncelleme: tauri-plugin-updater 2.14 (Tauri 2.13'te kaldı), minisign genel anahtarı tauri.conf.json'da, özel anahtar repo dışında; `requireSignedVersion`. Uç nokta derlemede `KIPIC_UPDATE_URL`; yoksa denetim yok. Günde en çok bir kez sessiz denetim, menü çubuğunda "Güncelleme var · 0.x.y" (8 dil), tıklanınca indir/kur/yeniden başlat, ilerleme satırda, hata bildirimle. Sürüm sertifikası "KIPic Release" (`scripts/surum-sertifika.sh`, kullanıcı çalıştırır), `dagit.sh` CI sırrı › anahtar zinciri › geçici imza (uyarı). CI: `.github/workflows/surum.yml` (taslak sürüm). Ayrıntı docs/DAGITIM.md.
 - Denendi: Rust testleri (katalog tutarlılığı, seçim sırası, kullanım sayacı, sürükleme adı, veri adresi), 41 çeviri modeli gerçek çeviriyle, yerel img2img uçtan uca (görseller incelendi), Windows `cargo check`, tarayıcı önizlemesinde dil listesi (arama, silme onayı, ilerleme), kart düğmeleri ve "daha fazla" geçişi (`?gorsel=3`), bildirim düğmesi, geçmiş, kota satırı; açık/koyu, Arapça, 8 dilde taşma ölçümü.
 - Henüz denenmedi (kullanıcı): uygulamada indirme/silme/çeviri, sürükle-bırak (Finder, WhatsApp, iki ekran), panel açık kalarak yapıştırma, güncelleme (repo yok), CI, Windows. Gemini/OpenAI/Cloudflare görsel girdisi gerçek anahtarla denenmedi.
+
+Faz 7 kararları (yayın):
+- Repo: github.com/nFluDev/KIPic, herkese açık. Güncelleme adresi `releases/latest/download/latest.json`.
+- Lisans MIT (en yaygın, en kısa, her şeyle uyumlu; Tauri/candle/motor da MIT ya da Apache). Telif "KIPic contributors".
+  Pakete giren motorun bileşenleri (MIT, BSD) ve yazı tipi (OFL) lisans metinleriyle THIRD-PARTY-NOTICES.md'de; LICENSE ile
+  birlikte paketin Resources klasörüne girer. Modeller pakette yok, lisansları docs/MODELLER.md'de. README İngilizce.
+- Sürüm sertifikası "KIPic Release" oluşturuldu (`~/.kipic/`, yaprak `3df006c0…`). `npm run app:paket` de onu kullanır:
+  geliştirme paketi ile kurulu sürüm aynı imza gereksinimini taşır, aralarında geçince izin düşmez.
+- CI sırları: KIPIC_CERT_P12, KIPIC_CERT_PASSWORD, TAURI_SIGNING_PRIVATE_KEY. Güncelleme anahtarı parolasız üretilmiş;
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD tanımlı değil (boş geçer).
+- Soru 2: "Yapıştırınca paneli gizle" varsayılanı açık. `settings.version` (2) ile Faz 6 kayıtlarına bir kez uygulanır;
+  sonra kullanıcının seçimi korunur.
+- Soru 3: çok dilli "daha düşük kalite" satırı kalır (kendi modeli olmayan diller için tek yerel yol; adı kaliteyi dürüstçe söylüyor).
+  Ayrı disk uyarısı yerine Ayarlar'daki özet diskte kaplananı söyler ("3 dil · 0,9 GB"); her satırda boyut zaten var.
+- Soru 4: büyük çeviri modelleri (tc-big: he, lt, güney Slav sl/hr/sr…, doğu Slav be…) kalır: o dillerde küçük modeller kötüydü,
+  kalite farkı büyük. Bedeli yalnız o dili indiren öder; bellekte tek model durur ve 5 dk kullanılmayınca atılır
+  (menü çubuğunda bekleyen uygulama 1 GB tutmaz; yeniden yükleme 0,3-1 sn). Ayrı ayar eklenmedi.
+- Yayın durumu (2026-12-09): GitHub Actions hesap faturalama kilidi yüzünden hiç başlamadı ("account is locked due to
+  a billing issue"). 0.2.0 ve 0.2.1'in Intel paketleri bu Mac'te `dagit.sh` ile aynı sertifika ve güncelleme anahtarıyla
+  derlenip sürümlere yüklendi (taslak denetlendi, sonra yayımlandı). Apple Silicon ve Windows paketleri CI açılınca
+  (`gh run rerun`). Intel paketi Apple Silicon'da Rosetta ile çalışır.
+- Denendi: yayımlanan DMG'den kurulan 0.2.0'ın imza gereksinimi `certificate leaf = H"3df006c0…"`, 0.2.1 ile aynı;
+  0.2.0 açılışta `latest.json`'u okudu (`update.json` yazıldı). Kullanıcıda: menüden güncelleme, izin ve tek kopya.
+- CI: Intel motoru önbelleğe alınır, Intel runner'da ninja kurulur, DMG yalnız Developer ID ile imzalanır (Tauri'nin
+  geçici anahtar zinciri o anda silinmiş olur).
 
 Arayüz kararları: pencere çerçevesiz ve saydam (macOSPrivateApi, Mac App Store'a uygun değil), genişlik 520. 1 görsel tam, 2-3 tek sıra, 4 iki sıra. Esc önce görselleri kapatır, sonra gizler.
 
