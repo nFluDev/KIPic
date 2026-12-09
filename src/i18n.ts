@@ -58,3 +58,15 @@ export const duration = (seconds: number) =>
     ? number(seconds / 60, { style: "unit", unit: "minute", unitDisplay: "short" })
     : number(seconds, { style: "unit", unit: "second", unitDisplay: "short" });
 export const clockTime = (date: Date) => date.toLocaleTimeString(current, { hour: "2-digit", minute: "2-digit" });
+export const megabytes = (bytes: number) =>
+  bytes >= 1e9 ? gigabytes(bytes) : number(bytes / 1e6, { style: "unit", unit: "megabyte", maximumFractionDigits: 0 });
+
+/** Dil adı: `inside` dilinde yazılmış `code` dilinin adı (Intl); bilinmezse kod. */
+export function languageName(code: string, inside = current) {
+  try {
+    const name = new Intl.DisplayNames([inside], { type: "language", fallback: "none" }).of(code);
+    return name ? name.charAt(0).toLocaleUpperCase(inside) + name.slice(1) : code;
+  } catch {
+    return code;
+  }
+}

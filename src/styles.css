@@ -84,7 +84,21 @@ textarea::placeholder { color: var(--muted); }
   transition: opacity 0.2s, translate 0.25s var(--spring), background-color 0.2s, color 0.2s, transform 0.15s; }
 .shot:hover .tools button, .tools button:focus-visible { opacity: 1; translate: 0 0; }
 .tools button:hover { background: var(--accent); color: var(--accent-ink); transform: scale(1.1); }
-@media (hover: none) { .tools button { opacity: 1; translate: 0 0; } }
+/* Sabitle: sol üst köşede; sabitliyken hep görünür, vurgu renginde. */
+.pin { position: absolute; top: 8px; inset-inline-start: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: #fff;
+  background: rgb(18 20 25 / 0.55); backdrop-filter: blur(8px); opacity: 0; translate: 0 -6px;
+  transition: opacity 0.2s, translate 0.25s var(--spring), background-color 0.2s, color 0.2s, transform 0.15s; }
+.pin svg { transition: rotate 0.3s var(--spring); }
+.shot:hover .pin, .pin:focus-visible, .pinned .pin { opacity: 1; translate: 0 0; }
+.pin:hover { transform: scale(1.1); }
+.pinned .pin { background: var(--accent); color: var(--accent-ink); }
+.pinned .pin svg { rotate: -30deg; }
+/* Sabitli kare: ince vurgu çerçevesi (görselin üstünde, yer kaplamaz). */
+.shot::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 0 var(--accent); transition: box-shadow 0.25s var(--spring); }
+.pinned::after { box-shadow: inset 0 0 0 2px var(--accent); }
+/* Panel açık kalarak yapıştırınca kısa onay nabzı. */
+.shot.pasted::after { animation: pasted 0.6s ease-out; }
+@media (hover: none) { .tools button, .pin { opacity: 1; translate: 0 0; } }
 
 /* Ayarlar ve anahtar sihirbazı: yalnız gerektiğinde, görsellerin yerinde açılır. */
 .sheet { display: grid; gap: 6px; padding: 0 8px 8px; }
@@ -190,6 +204,45 @@ textarea::placeholder { color: var(--muted); }
 .save:disabled { cursor: default; opacity: 0.55; }
 [hidden] { display: none !important; }
 
+/* Bugünkü kullanım: sağlayıcı başlığında küçük, sessiz. */
+.usage { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; padding-inline: 6px; cursor: help; }
+
+/* Yerel çeviri dilleri: arama, kaydırılan liste, simge düğmeleri. */
+.langs { gap: 4px; }
+.langs-head { display: flex; align-items: center; gap: 6px; }
+.back svg { transition: translate 0.2s var(--spring); }
+[dir="rtl"] .back svg { scale: -1 1; }
+.back:hover svg { translate: calc(-2px * var(--dir)) 0; }
+.langs input[type="search"] { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 11px; background: var(--tint); color: inherit; font: inherit;
+  user-select: text; outline-offset: -2px; }
+.langs input[type="search"]::placeholder { color: var(--muted); }
+.langs input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1); opacity: 0.6; }
+.lang-list { display: grid; list-style: none; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin-inline-end: -4px; padding-inline-end: 4px; }
+.lang { display: flex; align-items: center; gap: 6px; min-height: 44px; padding-inline-start: 8px; }
+.lang + .lang { border-top: 1px solid var(--line); }
+.names { flex: 1; min-width: 0; display: grid; justify-items: start; line-height: 1.25; }
+.names > * { max-width: 100%; }
+.names b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.names small { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest { margin-inline-start: 6px; padding: 1px 6px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--ink);
+  font-size: 10.5px; font-style: normal; font-weight: 500; vertical-align: 1px; }
+/* İndir: aşağıdan yukarı dolar; inince onay işareti. */
+.get, .trash { --p: 0%; display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; color: var(--muted);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--accent) 45%, var(--tint)) var(--p), var(--tint) var(--p));
+  transition: --p 0.3s ease-out, color 0.2s, background-color 0.2s, transform 0.15s var(--spring); }
+.get svg, .trash svg { width: 15px; height: 15px; }
+.get:hover { color: var(--ink); }
+.get:hover svg { animation: nudge 0.5s var(--spring); }
+.lang[data-state="downloading"] .get { color: var(--ink); }
+.lang[data-state="installing"] .get { cursor: progress; animation: work 0.9s ease-in-out infinite alternate; }
+.lang[data-state="installing"] .get:active { transform: none; }
+.lang[data-state="installed"] .get { cursor: default; color: var(--accent-ink); background: var(--accent); }
+.lang[data-state="installed"] .get:active { transform: none; }
+.trash { color: var(--danger); background: var(--danger-soft); }
+.trash:hover, .trash[data-state="confirm"] { color: #fff; background: var(--danger); }
+.trash[data-state="confirm"] svg { animation: shake 0.35s; }
+.lang-none { padding: 6px 8px 2px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+
 /* İlk açılış: ayarlarla aynı satırlar; uyarı işaretleri bu sırada gizli. */
 .welcoming .warn { display: none !important; }
 .welcome .hello { padding: 4px 8px 6px; color: var(--muted); font-size: 13px; }
@@ -203,14 +256,18 @@ textarea::placeholder { color: var(--muted); }
 .foot #welcomeButton { margin-inline-start: auto; }
 
 .shot.pending { animation: wait 0.9s ease-in-out infinite alternate; }
-.shot.ready img { animation: develop 0.7s ease-out backwards; }
+.shot.ready:not(.settled) img { animation: develop 0.7s ease-out backwards; }
 
 /* Görsellerin üst kenarında: kısa ekranda panelin altı taşsa da görünür. */
 .toast { position: absolute; left: 50%; top: 62px; translate: -50% -8px; opacity: 0; pointer-events: none; white-space: nowrap;
-  width: max-content; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis;
+  display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 16px);
   padding: 6px 12px; border-radius: 99px; background: rgb(18 20 25 / 0.82); color: #fff; font-size: 12px;
   transition: opacity 0.2s, translate 0.3s var(--spring); }
+.toast > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .toast.on { opacity: 1; translate: -50% 0; }
+.toast.on.actionable { pointer-events: auto; padding-inline-end: 4px; }
+.toast-action { flex: none; height: 24px; padding: 0 10px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 600; }
+.toast-action:hover { filter: brightness(1.08); }
 /* Görsel yokken panel tek satır kalır; bildirim satırın üstünde belirir. */
 .toast.solo { top: 12px; }
 
@@ -222,6 +279,8 @@ textarea::placeholder { color: var(--muted); }
 @keyframes shake { 25% { translate: -6px 0; } 50% { translate: 5px 0; } 75% { translate: -3px 0; } }
 @keyframes rise { 0% { translate: 0 8px; opacity: 0; } 50% { opacity: 1; } 100% { translate: 0 -8px; opacity: 0; } }
 @keyframes wait { to { background: color-mix(in srgb, var(--accent) 30%, var(--tint)); } }
+@keyframes nudge { 50% { translate: 0 2px; } }
+@keyframes pasted { from { box-shadow: inset 0 0 0 4px var(--accent); } to { box-shadow: inset 0 0 0 0 var(--accent); } }
 @keyframes develop { from { opacity: 0; filter: blur(14px) saturate(0) brightness(1.4); } }
 
 @media (prefers-reduced-motion: reduce) {

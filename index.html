@@ -36,12 +36,13 @@
           <label data-tip="tip.keep"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span data-i18n="prefs.keep"></span></span> <select name="keep"></select></label>
           <label data-tip="tip.enrich"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span data-i18n="prefs.enrich"></span></span> <input type="checkbox" name="enrich" role="switch"></label>
           <label data-tip="tip.closeOnBlur"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span data-i18n="prefs.closeOnBlur"></span></span> <input type="checkbox" name="closeOnBlur" role="switch"></label>
+          <label data-tip="tip.hideOnPaste"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span data-i18n="prefs.hideOnPaste"></span></span> <input type="checkbox" name="hideOnPaste" role="switch"></label>
           <label data-tip="tip.tray"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span id="trayLabel"></span></span> <input type="checkbox" name="tray" role="switch"></label>
           <label data-tip="tip.login"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span data-i18n="prefs.login"></span></span> <input type="checkbox" name="login" role="switch"></label>
           <label data-tip="tip.ui"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span data-i18n="prefs.ui"></span></span> <select name="ui"></select></label>
           <div data-model="large" data-tip="tip.large"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span><span data-i18n="prefs.large"></span> <i class="warn" data-i18n-title="error.setup">!</i></span></span> <button type="button" class="chip model"></button></div>
           <div data-model="small" data-tip="tip.small"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span><span data-i18n="prefs.small"></span> <i class="warn" data-i18n-title="error.setup">!</i></span></span> <button type="button" class="chip model"></button></div>
-          <div data-model="tr" data-tip="tip.localTranslate"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span data-i18n="prefs.localTranslate"></span></span> <button type="button" class="chip model"></button></div>
+          <div data-tip="tip.localTranslate"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span data-i18n="prefs.localTranslate"></span></span> <button type="button" class="chip model" id="langsButton" aria-haspopup="true"></button></div>
           <div>
             <button type="button" class="link" id="devButton"><span data-i18n="prefs.dev"></span> <i class="warn" aria-hidden="true">!</i></button>
             <button type="button" class="link" id="quit" data-i18n="prefs.quit"></button>
@@ -61,6 +62,16 @@
             <button type="button" class="link" id="welcomeButton" data-i18n="dev.welcome"></button>
           </div>
         </form>
+        <form class="sheet langs" id="langs" data-i18n-label="lt.title" hidden>
+          <div class="langs-head">
+            <button type="button" class="icon back" id="langsBack" data-i18n-label="dev.back" data-i18n-title="dev.back">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+            </button>
+            <input type="search" id="langSearch" dir="auto" data-i18n-placeholder="lt.search" data-i18n-label="lt.search" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </div>
+          <ul class="lang-list" id="langList"></ul>
+          <p class="lang-none" id="langNone" data-i18n="lt.none" hidden></p>
+        </form>
         <form class="sheet prefs welcome" id="welcome" data-i18n-label="welcome.title" hidden>
           <p class="hello" data-i18n="welcome.hello"></p>
           <label data-tip="tip.ui"><span class="lead"><button type="button" class="info" tabindex="-1" aria-hidden="true"></button><span data-i18n="welcome.language"></span></span> <select name="ui"></select></label>
@@ -74,7 +85,7 @@
           </div>
         </form>
       </div>
-      <p class="toast" id="toast" role="status"></p>
+      <p class="toast" id="toast" role="status"><span></span><button type="button" class="toast-action" hidden></button></p>
     </main>
     <p class="tip" id="tip" role="tooltip"></p>
     <script type="module" src="/src/main.ts"></script>
