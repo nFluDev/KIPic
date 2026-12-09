@@ -4,7 +4,6 @@
 #
 # Sırlar: TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD (minisign, güncelleme),
 #         KIPIC_CERT_P12, KIPIC_CERT_PASSWORD (macOS sürüm sertifikası; yoksa geçici imza).
-# Denenmedi: geliştirme makinesinde GitHub hesabı bağlı değil.
 name: Sürüm
 on:
   push:
@@ -42,6 +41,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # Motor (sd-server) derlemesi ~20 dk; betik değişmedikçe önbellekten gelir.
+      - uses: actions/cache@v4
+        with:
+          path: src-tauri/binaries
+          key: motor-${{ matrix.target }}-${{ hashFiles('scripts/motor-derle.sh', 'scripts/motor-indir.sh') }}
+      - if: matrix.target == 'x86_64-apple-darwin'
+        run: command -v ninja || brew install ninja
       - run: npm ci
       - run: sh scripts/dagit.sh ${{ matrix.target }}
         env:

@@ -24,7 +24,8 @@ sh scripts/dagit.sh aarch64-apple-darwin  # Apple Silicon (rustup target add aar
 `scripts/dagit.sh` sırayla şunlara bakar: `APPLE_SIGNING_IDENTITY` (Developer ID) › `KIPIC_CERT_P12` +
 `KIPIC_CERT_PASSWORD` (CI sırrı) › anahtar zincirinde "KIPic Release" › geçici imza (uyarıyla).
 
-**Sürüm sertifikası "KIPic Release"** (`sh scripts/surum-sertifika.sh`, bir kez):
+**Sürüm sertifikası "KIPic Release"** (`sh scripts/surum-sertifika.sh`, bir kez; 2026-12-09'da oluşturuldu,
+yaprak özeti `3df006c0…13bb4b`, 2046'ya kadar geçerli):
 - Kendinden imzalı, 20 yıllık kod imzalama sertifikası. `.p12` ve parolası `~/.kipic/` altında, repoya girmez;
   CI'a `KIPIC_CERT_P12` (base64) ve `KIPIC_CERT_PASSWORD` sırrı olarak verilir. Yedeğini sakla.
 - macOS Erişilebilirlik iznini uygulamanın kimliğine ve imzanın "belirlenmiş gereksinimine" (designated
@@ -48,7 +49,10 @@ sh scripts/dagit.sh aarch64-apple-darwin  # Apple Silicon (rustup target add aar
 - Apple geliştirici hesabı varsa: `APPLE_SIGNING_IDENTITY="Developer ID Application: …"` ile imzalanır;
   `APPLE_ID`, `APPLE_PASSWORD` (uygulamaya özel parola), `APPLE_TEAM_ID` de verilirse Tauri notarize eder
   ve uyarı çıkmaz.
-- "KIPic Yerel" sertifikası (`npm run imza:kur`) yalnız bu Mac için; dağıtımda kullanılmaz.
+- "KIPic Yerel" sertifikası (`npm run imza:kur`) yalnız bu Mac için; dağıtımda kullanılmaz. `npm run app:paket`
+  "KIPic Release" varsa onu tercih eder: geliştirme paketi ile kurulu sürümün imza gereksinimi aynı olur,
+  ikisi arasında geçince Erişilebilirlik izni düşmez.
+- DMG yalnız Developer ID ile imzalanır; kendinden imzalı sertifikanın DMG imzası bir şey kazandırmaz.
 - Geçici imzada Erişilebilirlik izni her sürümde yeniden verilir (imza her derlemede değişir).
   Listede eski KIPic kalırsa: `tccutil reset Accessibility com.kipic.desktop`.
 
@@ -56,7 +60,7 @@ sh scripts/dagit.sh aarch64-apple-darwin  # Apple Silicon (rustup target add aar
 `tauri-plugin-updater` (minisign imzalı paket, `latest.json`).
 - **Anahtar:** `tauri signer generate` ile üretildi. Genel anahtar `src-tauri/tauri.conf.json` › `plugins.updater.pubkey`.
   Özel anahtar repoya girmez: geliştiricide `~/.tauri/kipic-guncelleme.key`, CI'da `TAURI_SIGNING_PRIVATE_KEY`
-  (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Kaybolursa yayımlanmış sürümler yeni paketleri kabul etmez;
+  (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; bu anahtar parolasız üretildi, sır tanımlı değil, boş geçer). Kaybolursa yayımlanmış sürümler yeni paketleri kabul etmez;
   yedeğini sakla. `requireSignedVersion` açık: imza sürüm numarasına bağlı (eski bir paketi yeni sürüm diye sunmak olmaz);
   `tauri build` bunu kendisi yazar (denendi: `trusted comment: … version:0.1.0`).
 - **Adres:** derlemede `KIPIC_UPDATE_URL` (ör. `https://github.com/<sahip>/<repo>/releases/latest/download/latest.json`).
@@ -70,7 +74,10 @@ sh scripts/dagit.sh aarch64-apple-darwin  # Apple Silicon (rustup target add aar
   `KIPIC_RELEASE_URL`.
 - **Sürüm akışı (CI):** `.github/workflows/surum.yml`, `v*` etiketiyle: macOS Intel + Apple Silicon, Windows NSIS;
   parçalar tek `latest.json` olur ve hepsi **taslak** GitHub sürümüne yüklenir. Taslak yayımlanınca
-  `releases/latest/download/latest.json` yeni sürümü gösterir. Denenmedi (repo henüz GitHub'da değil).
+  `releases/latest/download/latest.json` yeni sürümü gösterir. Repo: github.com/nFluDev/KIPic (MIT).
+  Intel motoru CI'da derlenir (~20-30 dk), `scripts/motor-*.sh` değişmedikçe önbellekten gelir.
+- **Yeni sürüm:** `tauri.conf.json`, `package.json`, `Cargo.toml` sürümünü artır, commit, `git tag vX.Y.Z`,
+  `git push --tags`; iş bitince taslağı denetle (`gh release view vX.Y.Z`), `gh release edit vX.Y.Z --draft=false`.
 - **Windows:** güncelleme NSIS kurulum dosyasının kendisi (`*-setup.exe` + `.sig`); eklenti kurucuyu
   sessiz (passive) çalıştırır ve uygulama kapanıp yeniden açılır. Yalnız `cargo check` ile derlendi.
 - Tek kopya kilidi (`tauri-plugin-single-instance`) yeniden başlatmadan önce bırakılır; sistemle başlat kaydı

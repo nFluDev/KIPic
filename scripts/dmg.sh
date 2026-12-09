@@ -20,8 +20,9 @@ mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
 KIPIC_APP="$APP" KIPIC_BG="$WORK/arkaplan.tiff" KIPIC_ICON="src-tauri/icons/icon.icns" \
   "$VENV/bin/dmgbuild" -s scripts/dmg-ayar.py KIPic "$OUT"
-# Developer ID varsa dmg de imzalanır.
-if [ -n "$APPLE_SIGNING_IDENTITY" ] && [ "$APPLE_SIGNING_IDENTITY" != "-" ]; then
+# Developer ID varsa dmg de imzalanır. Kendinden imzalı sürüm sertifikasının DMG imzası bir şey
+# kazandırmaz (Gatekeeper tanımaz) ve CI'da Tauri'nin geçici anahtar zinciri bu noktada silinmiştir.
+if [ "${APPLE_SIGNING_IDENTITY#Developer ID}" != "$APPLE_SIGNING_IDENTITY" ]; then
   codesign --force --sign "$APPLE_SIGNING_IDENTITY" "$OUT"
 fi
 ls -lh "$OUT"
