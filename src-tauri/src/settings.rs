@@ -28,6 +28,21 @@ pub struct Settings {
     pub free_translate: bool,
     /// Yapıştırınca panel gizlensin mi (kapalıyken panel açık kalır, odak hedefe geçer).
     pub hide_on_paste: bool,
+    /// Kayıt biçimi; eski kayıtlara yeni varsayılanlar bir kez uygulanır (`migrate`).
+    /// Dosyada yoksa 0 (yapı varsayılanı değil): Faz 6 ve öncesi kayıtlar böyle tanınır.
+    #[serde(default)]
+    pub version: u32,
+}
+
+/// 2: "Yapıştırınca paneli gizle" varsayılanı açık (0.2.0). Faz 6 derlemeleri kapalı yazmıştı.
+const VERSION: u32 = 2;
+
+fn migrate(mut settings: Settings) -> Settings {
+    if settings.version < 2 {
+        settings.hide_on_paste = true;
+    }
+    settings.version = VERSION;
+    settings
 }
 
 /// Varsayılan öncelik: API'ler önce, yerel en son.
@@ -61,7 +76,8 @@ impl Default for Settings {
             onboarded: false,
             login: false,
             free_translate: true,
-            hide_on_paste: false,
+            hide_on_paste: true,
+            version: VERSION,
         }
     }
 }
@@ -76,6 +92,7 @@ pub fn load(app: &AppHandle) -> Settings {
         .ok()
         .and_then(|p| fs::read_to_string(p).ok())
         .and_then(|s| serde_json::from_str(&s).ok())
+        .map(migrate)
         .unwrap_or_default();
     settings.order = normalize(&settings.order);
     settings
@@ -102,5 +119,14 @@ mod tests {
         let given = ["local", "x", "gemini", "local"].map(String::from);
         assert_eq!(normalize(&given), ["local", "gemini", "openai", "huggingface", "cloudflare"]);
         assert_eq!(normalize(&[]), DEFAULT_ORDER);
+    }
+
+    #[test]
+    fn old_files_get_new_defaults_once() {
+        let old: Settings = serde_json::from_str(r#"{"hideOnPaste": false}"#).unwrap();
+        assert!(migrate(old).hide_on_paste);
+        let chosen: Settings = serde_json::from_str(r#"{"hideOnPaste": false, "version": 2}"#).unwrap();
+        assert!(!migrate(chosen).hide_on_paste);
+        assert!(Settings::default().hide_on_paste);
     }
 }

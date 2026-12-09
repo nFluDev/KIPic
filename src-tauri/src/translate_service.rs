@@ -1,7 +1,12 @@
 //! Yerel çeviri: algılanan dil için kurulu en iyi model (dile özel › dil ailesi › çok
-//! dilli). Bellekte aynı anda tek model durur (~0,3-1 GB); başka dil gelince eskisi atılır.
+//! dilli). Bellekte aynı anda tek model durur (~0,3-1 GB); başka dil gelince eskisi atılır,
+//! 5 dakika kullanılmayınca da bellekten çıkar (menü çubuğunda bekleyen uygulama 1 GB tutmasın;
+//! yeniden yükleme 0,3-1 sn).
 
-use std::sync::Mutex;
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
 use tauri::AppHandle;
 
@@ -12,6 +17,24 @@ use crate::net::{fail, Failure, Kind};
 
 /// Bellekteki model ve paket kimliği.
 static LOADED: Mutex<Option<(&'static str, Translator)>> = Mutex::new(None);
+/// Son çevirinin bittiği an.
+static USED: Mutex<Option<Instant>> = Mutex::new(None);
+const IDLE: Duration = Duration::from_secs(300);
+
+/// Son kullanımdan IDLE sonra hâlâ boştaysa model bellekten atılır.
+fn release_when_idle() {
+    *USED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    tauri::async_runtime::spawn(async {
+        tokio::time::sleep(IDLE + Duration::from_secs(1)).await;
+        let idle = USED.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|at| at.elapsed() >= IDLE);
+        if idle {
+            // Çeviri sürerken kilit tutulur; o zaman beklemeden vazgeçilir, sonraki zamanlayıcı bakar.
+            if let Ok(mut loaded) = LOADED.try_lock() {
+                *loaded = None;
+            }
+        }
+    });
+}
 
 /// Dili kapsayan modeller, tercih sırasıyla; çok dilli model her dili kapsar.
 fn candidates(lang: &str) -> impl Iterator<Item = &'static Translation> + '_ {
@@ -51,7 +74,10 @@ pub async fn translate(app: &AppHandle, model: &'static Translation, text: &str)
             *loaded = Some((id, translator));
         }
         let (_, translator) = loaded.as_mut().expect("model");
-        let english = translator.translate(&text).map_err(|e| fail(Kind::Other, e))?;
+        let english = translator.translate(&text).map_err(|e| fail(Kind::Other, e));
+        drop(loaded);
+        release_when_idle();
+        let english = english?;
         if english.is_empty() {
             return Err(fail(Kind::Other, t!("error.translationMissing")));
         }

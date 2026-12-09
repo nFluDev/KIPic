@@ -48,7 +48,7 @@ const defaults: Settings = {
   theme: "auto", count: 1, shortcut: "Super+Shift+P", resolution: 512,
   keep: 5, enrich: true, closeOnBlur: false, tray: true,
   order: ["gemini", "openai", "huggingface", "cloudflare", "local"],
-  ui: "", onboarded: false, login: false, freeTranslate: true, hideOnPaste: false,
+  ui: "", onboarded: false, login: false, freeTranslate: true, hideOnPaste: true,
 };
 const settings: Settings = isTauri()
   ? await invoke<Settings>("get_settings")
@@ -616,14 +616,16 @@ function patchLang(m: ModelStatus) {
   }
 }
 
-/** Ayarlardaki satır yalnız özet: "3 dil"; indirme sürerken ilerleme dolgusu. */
+/** Ayarlardaki satır yalnız özet: "3 dil · 0,9 GB" (diskte kapladığı); indirme sürerken ilerleme dolgusu. */
 function drawLangsButton() {
   const list = translations();
   const covered = [...languageModels().entries()].filter(([, m]) => m.installed).length;
   const multi = multiModel()?.installed;
-  langsButton.textContent = covered
+  const disk = list.filter((m) => m.installed).reduce((sum, m) => sum + m.size, 0);
+  const summary = covered
     ? multi ? t("lt.summaryMulti", { count: number(covered) }) : t("lt.summary", { count: number(covered) })
     : multi ? t("lt.multiOnly") : t("lt.choose");
+  langsButton.textContent = disk ? `${summary} · ${gigabytes(disk)}` : summary;
   const active = list.find((m) => m.downloading);
   langsButton.style.setProperty("--p", active ? fill(active) : "0%");
   langsButton.dataset.state = active ? "downloading" : "";
