@@ -196,6 +196,10 @@ Faz 7 kararları (yayın):
   Dokploy: Dockerfile, konteyner kapısı 8732, HTTPS Dokploy'un Traefik'inde (Let's Encrypt).
   Önizleme: `.claude/launch.json` "site" (worktree `../KIPic-site`).
   Sitede "Neler denendi" tablosu (`status.js`): her deneme sonrası oradaki satırlar, tarih ve sürüm güncellenmeli.
+- 2026-12-14: site 22 dilde elle çevrili (`i18n/<kod>.js`; yeni dil: dosya + `site.js` `LANGS`), seçici üst çubukta.
+  Sıra: `?lang=` › seçim › tarayıcı dili › İngilizce. Kalan diller Google Çeviri aracı sayfasında açılır (gömülü araç
+  alınmadı: üçüncü taraf betik ve çerez); nginx'teki CORS başlığı bunun için. Yeni metin 22 dosyaya da yazılır.
+  Aracı sayfası canlıda ancak yayından sonra denenebilir.
 - CI: Intel motoru önbelleğe alınır, Intel runner'da ninja kurulur, DMG yalnız Developer ID ile imzalanır (Tauri'nin
   geçici anahtar zinciri o anda silinmiş olur).
 
