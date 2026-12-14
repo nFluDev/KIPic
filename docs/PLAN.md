@@ -190,6 +190,10 @@ Faz 7 kararları (yayın):
 - Henüz denenmedi (kullanıcı): menüden 0.2.0 → 0.2.1 güncellemesi ve sonrasında izin/tek kopya/sistemle başlat;
   0.2.1 → 0.2.2 (ertesi gün, günlük denetim); paneldeki "Kur" bildirimi (0.2.2'den sonraki ilk sürümde görülür);
   Apple Silicon paketi (makine yok); Windows.
+- 2026-12-14: bu Mac'e 0.2.2 (Intel) kuruldu (0.2.0 sistemle başlamış çalışıyordu; değiştirildi, imza aynı, tek kopya açık).
+- Web sitesi `site` dalında (repo içinde ayrı, yetim dal): statik tek sayfa, 8 dil, hero'da canlı örnek, indirme
+  düğmeleri GitHub API'den son sürümü bulur (Windows paketi çıkınca kendiliğinden görünür). Dokploy: Dockerfile, port 80.
+  Önizleme: `.claude/launch.json` "site" (worktree `../KIPic-site`).
 - CI: Intel motoru önbelleğe alınır, Intel runner'da ninja kurulur, DMG yalnız Developer ID ile imzalanır (Tauri'nin
   geçici anahtar zinciri o anda silinmiş olur).
 
