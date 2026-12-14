@@ -1,4 +1,6 @@
-// KIPic sitesi: 8 dil, son sürümün indirme bağlantıları (GitHub API), hero'daki canlı örnek.
+// KIPic sitesi: 8 dil, son sürümün indirme bağlantıları (GitHub API), hero'daki canlı örnek, deneme durumu.
+import { CHECKED, ROWS, S } from "./status.js";
+
 const REPO = "nFluDev/KIPic";
 
 const T = {
@@ -108,6 +110,8 @@ const T = {
   },
 };
 
+for (const l of Object.keys(S)) Object.assign(T[l], S[l]);
+
 // İstem örnekleri: hero'da yazılan ve dil bölümünde listelenen.
 const PROMPTS = [
   { lang: "tr", text: "kırmızı çatıda kahve içen gülen bir kedi", scene: "cat" },
@@ -142,6 +146,47 @@ function translate() {
   for (const el of document.querySelectorAll("[data-i18n-aria]")) el.setAttribute("aria-label", t(el.dataset.i18nAria));
   prompt.dataset.placeholder = t("placeholder");
   drawDownloads();
+  drawStatus();
+}
+
+// ---- Deneme durumu ----
+const MARKS = {
+  ok: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  bad: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>',
+  none: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg>',
+};
+function mark(state) {
+  const span = document.createElement("span");
+  span.className = `mark ${state}`;
+  span.innerHTML = MARKS[state];
+  span.title = t(state);
+  span.append(Object.assign(document.createElement("span"), { className: "sr", textContent: t(state) }));
+  return span;
+}
+function drawStatus() {
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: "long" }).format(new Date(`${CHECKED.date}T12:00:00`));
+  document.getElementById("st-intro").textContent = t("stIntro").replace("{v}", CHECKED.version).replace("{d}", date);
+  document.getElementById("legend").replaceChildren(...["ok", "bad", "none"].map((st) => {
+    const li = document.createElement("li");
+    li.append(mark(st), Object.assign(document.createElement("span"), { textContent: t(st) }));
+    li.querySelector(".mark .sr").remove();
+    return li;
+  }));
+  const body = document.querySelector("#st-table tbody");
+  body.replaceChildren(...ROWS.map(([key, intel, arm, win, note]) => {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.append(Object.assign(document.createElement("span"), { textContent: t(key) }));
+    if (note) th.append(Object.assign(document.createElement("small"), { textContent: t(note) }));
+    tr.append(th);
+    for (const st of [intel, arm, win]) {
+      const td = document.createElement("td");
+      td.append(mark(st));
+      tr.append(td);
+    }
+    return tr;
+  }));
 }
 const select = document.getElementById("lang");
 select.value = lang;
