@@ -194,6 +194,7 @@ Faz 7 kararları (yayın):
 - Web sitesi `site` dalında (repo içinde ayrı, yetim dal): statik tek sayfa, 8 dil, hero'da canlı örnek, indirme
   düğmeleri GitHub API'den son sürümü bulur (Windows paketi çıkınca kendiliğinden görünür). Dokploy: Dockerfile, port 80.
   Önizleme: `.claude/launch.json` "site" (worktree `../KIPic-site`).
+  Sitede "Neler denendi" tablosu (`status.js`): her deneme sonrası oradaki satırlar, tarih ve sürüm güncellenmeli.
 - CI: Intel motoru önbelleğe alınır, Intel runner'da ninja kurulur, DMG yalnız Developer ID ile imzalanır (Tauri'nin
   geçici anahtar zinciri o anda silinmiş olur).
 
