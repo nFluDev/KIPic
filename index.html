@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KIPic: describe it, click it, it's in the chat</title>
+  <meta name="description" content="A small panel that turns a few words in any language into an image and pastes it into the chat you were typing in. Free and open source for macOS.">
+  <meta name="theme-color" content="#0f1626">
+  <meta property="og:title" content="KIPic">
+  <meta property="og:description" content="Describe it. Click it. It's in the chat.">
+  <meta property="og:image" content="/logo.svg">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="/" aria-label="KIPic"><img src="/logo.svg" alt="" width="32" height="32"><span>KIPic</span></a>
+    <a class="bar-link" href="https://github.com/nFluDev/KIPic" data-i18n="source">Source code</a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="pitch">
+        <h1 data-i18n="headline">Describe it. Click it. It's in the chat.</h1>
+        <p class="lede" data-i18n="lede">A small panel that opens with a shortcut. Write a few words in any language, pick one of up to four images, and it lands in the message box you were typing in. KIPic never presses Enter.</p>
+        <div class="downloads" id="downloads">
+          <a class="dl primary" id="dl-main" href="https://github.com/nFluDev/KIPic/releases/latest"><span data-i18n="macArm">Download for Mac</span></a>
+          <a class="dl" id="dl-alt" href="https://github.com/nFluDev/KIPic/releases/latest"><span data-i18n="macIntel">Mac with Intel</span></a>
+        </div>
+        <p class="fine" id="fine" data-i18n="fine">Free and open source. macOS 12 or later.</p>
+      </div>
+
+      <figure class="stage" aria-label="Demo" data-i18n-aria="demo">
+        <div class="chat" aria-hidden="true">
+          <div class="chat-head"><span class="avatar">D</span><b>Deniz</b></div>
+          <div class="chat-body" id="chat-body">
+            <p class="msg them" data-i18n="chat1">Poster idea for Saturday?</p>
+            <p class="msg me" data-i18n="chat2">One sec, I'll show you</p>
+          </div>
+          <div class="chat-input"><span data-i18n="chatInput">Message</span><i class="caret"></i></div>
+        </div>
+        <div class="panel away" id="panel" aria-hidden="true">
+          <div class="panel-row">
+            <img src="/logo.svg" alt="" width="22" height="22">
+            <span class="prompt" id="prompt"></span>
+            <span class="counts"><i>1</i><i class="on">2</i><i>3</i><i>4</i></span>
+            <span class="go"><svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></span>
+          </div>
+          <div class="shots" id="shots"><div class="shot"></div><div class="shot"></div></div>
+        </div>
+        <span class="pointer" id="pointer" aria-hidden="true"></span>
+      </figure>
+    </section>
+
+    <section class="moves">
+      <h2 data-i18n="movesTitle">Three moves</h2>
+      <ol>
+        <li><span class="keys" id="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd></span><p data-i18n="move1">Open the panel over any app.</p></li>
+        <li><span class="keys"><kbd>Aa</kbd></span><p data-i18n="move2">Write what you want to see, in your own words.</p></li>
+        <li><span class="keys"><kbd class="click"></kbd></span><p data-i18n="move3">Click an image to paste it, or drag it anywhere.</p></li>
+      </ol>
+    </section>
+
+    <section class="tongues">
+      <div class="tongues-text">
+        <h2 data-i18n="langTitle">Write the way you talk</h2>
+        <p data-i18n="langText">Your prompt's language is detected on your computer and translated before it is sent. Local translation models cover 44 languages and work offline.</p>
+      </div>
+      <ul class="samples" id="samples" aria-label="Example prompts"></ul>
+    </section>
+
+    <section class="pair">
+      <div>
+        <h2 data-i18n="keysTitle">Your keys, or none at all</h2>
+        <p data-i18n="keysText">Use Gemini, OpenAI, Hugging Face or Cloudflare's free daily tier with your own key, or run a model on your own computer. KIPic tries them in the order you choose and moves on when one runs out.</p>
+      </div>
+      <div>
+        <h2 data-i18n="privacyTitle">Nothing in between</h2>
+        <p data-i18n="privacyText">Keys stay in your system keychain and go only to the service they belong to. There is no KIPic account, server or tracking.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <img src="/logo.svg" alt="" width="24" height="24">
+    <a href="https://github.com/nFluDev/KIPic" data-i18n="source">Source code</a>
+    <a href="https://github.com/nFluDev/KIPic/releases" data-i18n="releases">All releases</a>
+    <a href="https://github.com/nFluDev/KIPic/blob/main/LICENSE" data-i18n="license">MIT license</a>
+    <label class="lang-pick"><span class="sr" data-i18n="language">Language</span>
+      <select id="lang">
+        <option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option>
+        <option value="es">Español</option><option value="ru">Русский</option><option value="ja">日本語</option>
+        <option value="zh">中文</option><option value="ar">العربية</option>
+      </select>
+    </label>
+  </footer>
+  <script src="/site.js" type="module"></script>
+</body>
+</html>
