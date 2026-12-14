@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["tr"] = {
   title: "KIPic: anlat, tıkla, sohbette",
   source: "Kaynak kodu",
   headline: "Anlat. Tıkla. Sohbette.",

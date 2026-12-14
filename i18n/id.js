@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["id"] = {
   title: "KIPic: jelaskan, klik, langsung ada di obrolan",
   source: "Kode sumber", headline: "Jelaskan. Klik. Sudah ada di obrolan.",
   lede: "Panel kecil yang dibuka dengan pintasan. Tulis beberapa kata dalam bahasa apa pun, pilih satu dari maksimal empat gambar, dan gambar itu masuk ke kotak pesan tempat Anda sedang mengetik. KIPic tidak pernah menekan Enter.",

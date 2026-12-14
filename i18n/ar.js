@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["ar"] = {
   title: "KIPic: صِف، انقر، وتظهر في المحادثة",
   source: "الشيفرة المصدرية",
   headline: "صِف. انقر. وها هي في المحادثة.",

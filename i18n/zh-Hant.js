@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["zh-Hant"] = {
   title: "KIPic：描述、點一下，圖片就在聊天裡",
   source: "原始碼", headline: "描述一下，點一下，就在聊天裡。",
   lede: "用快速鍵打開的小面板。用任何語言寫幾個字，從最多四張圖片中選一張，它就會出現在你正在輸入的訊息框裡。KIPic 絕不替你按 Enter。",

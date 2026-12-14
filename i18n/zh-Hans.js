@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["zh-Hans"] = {
   title: "KIPic：描述、点击，图片就在聊天里",
   source: "源代码",
   headline: "描述一下，点一下，就在聊天里。",

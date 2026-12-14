@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["nl"] = {
   title: "KIPic: beschrijf het, klik, en het staat in de chat",
   source: "Broncode", headline: "Beschrijf het. Klik. Het staat in de chat.",
   lede: "Een klein paneel dat je met een sneltoets opent. Typ een paar woorden in welke taal dan ook, kies een van maximaal vier afbeeldingen en die belandt in het berichtvak waarin je aan het typen was. KIPic drukt nooit op Enter.",

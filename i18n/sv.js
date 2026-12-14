@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["sv"] = {
   title: "KIPic: beskriv, klicka, och den är i chatten",
   source: "Källkod", headline: "Beskriv. Klicka. Den är i chatten.",
   lede: "En liten panel som öppnas med ett kortkommando. Skriv några ord på vilket språk som helst, välj en av upp till fyra bilder, så hamnar den i meddelanderutan du skrev i. KIPic trycker aldrig på Retur.",

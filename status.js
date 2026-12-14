@@ -1,8 +1,8 @@
 // Deneme durumu: docs/PLAN.md'deki deneme kayıtlarından (main dalı). Güncellerken tarih ve sürümü de değiştir.
 // ok = denendi, çalışıyor · bad = denendi, çalışmıyor · none = denenmedi. Sütunlar: Intel Mac, Apple çipli Mac, Windows.
-export const CHECKED = { date: "2026-12-14", version: "0.2.2" };
+const CHECKED = { date: "2026-12-14", version: "0.2.2" };
 
-export const ROWS = [
+const ROWS = [
   ["open", "ok", "none", "none"],
   ["copy", "ok", "none", "none"],
   ["drag", "none", "none", "none"],

@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["ja"] = {
   title: "KIPic：書いて、クリックすれば、もうチャットに",
   source: "ソースコード",
   headline: "書いて、クリック。もうチャットに。",

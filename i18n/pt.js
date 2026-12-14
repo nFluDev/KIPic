@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["pt"] = {
   title: "KIPic: descreva, clique e está na conversa",
   source: "Código-fonte", headline: "Descreva. Clique. Já está na conversa.",
   lede: "Um pequeno painel que abre com um atalho. Escreva algumas palavras em qualquer idioma, escolha uma entre até quatro imagens e ela vai para a caixa de mensagem onde você estava digitando. O KIPic nunca pressiona Enter.",

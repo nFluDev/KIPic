@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["pl"] = {
   title: "KIPic: opisz, kliknij i jest na czacie",
   source: "Kod źródłowy", headline: "Opisz. Kliknij. Jest na czacie.",
   lede: "Mały panel otwierany skrótem. Napisz kilka słów w dowolnym języku, wybierz jeden z maksymalnie czterech obrazów, a trafi do pola wiadomości, w którym właśnie pisano. KIPic nigdy nie naciska Enter.",

@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["vi"] = {
   title: "KIPic: mô tả, bấm, ảnh đã vào khung chat",
   source: "Mã nguồn", headline: "Mô tả. Bấm. Đã vào khung chat.",
   lede: "Một bảng nhỏ mở bằng phím tắt. Viết vài từ bằng bất kỳ ngôn ngữ nào, chọn một trong tối đa bốn ảnh, và ảnh sẽ vào đúng ô tin nhắn bạn đang gõ. KIPic không bao giờ nhấn Enter.",

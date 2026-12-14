@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["ru"] = {
   title: "KIPic: опиши, нажми — и картинка в чате",
   source: "Исходный код",
   headline: "Опиши. Нажми. Уже в чате.",

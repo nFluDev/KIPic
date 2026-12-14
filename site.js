@@ -1,6 +1,15 @@
 // KIPic sitesi: çok dil (i18n/, kalanı Google Çeviri), son sürümün indirme bağlantıları (GitHub API), hero'daki canlı örnek, deneme durumu.
-import en from "./i18n/en.js";
-import { CHECKED, ROWS } from "./status.js";
+// Betikler bilerek modül değil: Google Çeviri'nin aracı sayfası modülleri CORS yüzünden yükleyemiyor.
+// i18n/en.js ve status.js bundan önce yüklenir; öbür diller istenince eklenir.
+(async () => {
+const en = window.I18N.en;
+const loadLang = (code) => new Promise((resolve, reject) => {
+  if (window.I18N[code]) return resolve(window.I18N[code]);
+  const script = Object.assign(document.createElement("script"), { src: `/i18n/${code}.js` });
+  script.onload = () => resolve(window.I18N[code]);
+  script.onerror = () => { script.remove(); reject(new Error(code)); };
+  document.head.append(script);
+});
 
 const REPO = "nFluDev/KIPic";
 
@@ -53,7 +62,7 @@ async function setLang(code) {
   const turn = ++latest;
   let next = en;
   if (code !== "en") {
-    try { next = (await import(`./i18n/${code}.js`)).default; } catch { code = "en"; }
+    try { next = await loadLang(code); } catch { code = "en"; }
   }
   if (turn !== latest) return; // Bu arada başka dil seçildi.
   lang = code;
@@ -367,3 +376,4 @@ offerGoogle();
 void loadRelease();
 void loadArch();
 void loop();
+})();

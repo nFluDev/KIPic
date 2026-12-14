@@ -1,4 +1,4 @@
-export default {
+(window.I18N ??= {})["it"] = {
   title: "KIPic: descrivi, clicca, è nella chat",
   source: "Codice sorgente", headline: "Descrivi. Clicca. È già nella chat.",
   lede: "Un piccolo pannello che si apre con una scorciatoia. Scrivi poche parole in qualsiasi lingua, scegli una fra al massimo quattro immagini e finisce nel campo del messaggio in cui stavi scrivendo. KIPic non preme mai Invio.",
