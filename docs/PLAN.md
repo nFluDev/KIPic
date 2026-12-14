@@ -192,7 +192,8 @@ Faz 7 kararları (yayın):
   Apple Silicon paketi (makine yok); Windows.
 - 2026-12-14: bu Mac'e 0.2.2 (Intel) kuruldu (0.2.0 sistemle başlamış çalışıyordu; değiştirildi, imza aynı, tek kopya açık).
 - Web sitesi `site` dalında (repo içinde ayrı, yetim dal): statik tek sayfa, 8 dil, hero'da canlı örnek, indirme
-  düğmeleri GitHub API'den son sürümü bulur (Windows paketi çıkınca kendiliğinden görünür). Dokploy: Dockerfile, port 80.
+  düğmeleri GitHub API'den son sürümü bulur (Windows paketi çıkınca kendiliğinden görünür). Adres https://kipic.gamehost.dev;
+  Dokploy: Dockerfile, konteyner kapısı 8732, HTTPS Dokploy'un Traefik'inde (Let's Encrypt).
   Önizleme: `.claude/launch.json` "site" (worktree `../KIPic-site`).
   Sitede "Neler denendi" tablosu (`status.js`): her deneme sonrası oradaki satırlar, tarih ve sürüm güncellenmeli.
 - CI: Intel motoru önbelleğe alınır, Intel runner'da ninja kurulur, DMG yalnız Developer ID ile imzalanır (Tauri'nin

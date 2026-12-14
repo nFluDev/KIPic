@@ -18,7 +18,7 @@ click one and it is pasted into the chat box you were typing in, as a photo. Ent
 
 ## Install
 
-Download the latest release from the [Releases page](https://github.com/nFluDev/KIPic/releases/latest).
+Download from **https://kipic.gamehost.dev** or the [Releases page](https://github.com/nFluDev/KIPic/releases/latest).
 
 **macOS 12+** (Intel or Apple Silicon `.dmg`)
 1. Open the `.dmg`, drag KIPic into Applications, open it.
