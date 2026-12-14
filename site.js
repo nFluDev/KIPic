@@ -1,116 +1,8 @@
-// KIPic sitesi: 8 dil, son sürümün indirme bağlantıları (GitHub API), hero'daki canlı örnek, deneme durumu.
-import { CHECKED, ROWS, S } from "./status.js";
+// KIPic sitesi: çok dil (i18n/, kalanı Google Çeviri), son sürümün indirme bağlantıları (GitHub API), hero'daki canlı örnek, deneme durumu.
+import en from "./i18n/en.js";
+import { CHECKED, ROWS } from "./status.js";
 
 const REPO = "nFluDev/KIPic";
-
-const T = {
-  en: {
-    title: "KIPic: describe it, click it, it's in the chat",
-    source: "Source code", headline: "Describe it. Click it. It's in the chat.",
-    lede: "A small panel that opens with a shortcut. Write a few words in any language, pick one of up to four images, and it lands in the message box you were typing in. KIPic never presses Enter.",
-    macArm: "Download for Mac", macArmNote: "Apple chip", macIntel: "Mac with Intel", macApple: "Mac with Apple chip", windows: "Download for Windows", windowsSoon: "Windows: coming soon",
-    fine: "Free and open source. macOS 12 or later.", demo: "KIPic pasting an image into a chat",
-    chat1: "Poster idea for Saturday?", chat2: "One sec, I'll show you", chatInput: "Message", placeholder: "Describe the image",
-    movesTitle: "Three moves", move1: "Open the panel over any app.", move2: "Write what you want to see, in your own words.", move3: "Click an image to paste it, or drag it anywhere.",
-    langTitle: "Write the way you talk", langText: "Your prompt's language is detected on your computer and translated before it is sent. Local translation models cover 44 languages and work offline.",
-    keysTitle: "Your keys, or none at all", keysText: "Use Gemini, OpenAI, Hugging Face or Cloudflare's free daily tier with your own key, or run a model on your own computer. KIPic tries them in the order you choose and moves on when one runs out.",
-    privacyTitle: "Nothing in between", privacyText: "Keys stay in your system keychain and go only to the service they belong to. There is no KIPic account, server or tracking.",
-    releases: "All releases", license: "MIT license", language: "Language",
-  },
-  tr: {
-    title: "KIPic: anlat, tıkla, sohbette",
-    source: "Kaynak kodu", headline: "Anlat. Tıkla. Sohbette.",
-    lede: "Kısayolla açılan küçük bir panel. Herhangi bir dilde birkaç kelime yaz, en çok dört görselden birini seç; yazdığın mesaj kutusuna yapıştırılır. KIPic Enter'a hiç basmaz.",
-    macArm: "Mac için indir", macArmNote: "Apple çip", macIntel: "Intel Mac", macApple: "Apple çipli Mac", windows: "Windows için indir", windowsSoon: "Windows: yakında",
-    fine: "Ücretsiz ve açık kaynak. macOS 12 ve üstü.", demo: "KIPic bir sohbete görsel yapıştırıyor",
-    chat1: "Cumartesi için afiş fikri?", chat2: "Bir saniye, göstereyim", chatInput: "Mesaj", placeholder: "Görseli anlat",
-    movesTitle: "Üç hareket", move1: "Paneli her uygulamanın üstünde aç.", move2: "Görmek istediğini kendi sözlerinle yaz.", move3: "Görsele tıkla, yapıştırılsın; ya da istediğin yere sürükle.",
-    langTitle: "Nasıl konuşuyorsan öyle yaz", langText: "İsteminin dili bilgisayarında algılanır ve gönderilmeden önce çevrilir. Yerel çeviri modelleri 44 dili kapsar, internetsiz çalışır.",
-    keysTitle: "Kendi anahtarın ya da hiç anahtar", keysText: "Gemini, OpenAI, Hugging Face ya da Cloudflare'in günlük ücretsiz katmanını kendi anahtarınla kullan veya modeli kendi bilgisayarında çalıştır. KIPic seçtiğin sırayla dener, biri tükenince sıradakine geçer.",
-    privacyTitle: "Arada kimse yok", privacyText: "Anahtarlar sisteminin anahtar zincirinde kalır, yalnız ait oldukları servise gider. KIPic hesabı, sunucusu ya da izleme yok.",
-    releases: "Tüm sürümler", license: "MIT lisansı", language: "Dil",
-  },
-  de: {
-    title: "KIPic: beschreiben, klicken, im Chat",
-    source: "Quellcode", headline: "Beschreiben. Klicken. Im Chat.",
-    lede: "Ein kleines Fenster, das per Tastenkürzel aufgeht. Schreib ein paar Worte in einer beliebigen Sprache, wähle eins von bis zu vier Bildern, und es landet in dem Nachrichtenfeld, in dem du gerade schreibst. KIPic drückt nie Enter.",
-    macArm: "Für Mac laden", macArmNote: "Apple-Chip", macIntel: "Mac mit Intel", macApple: "Mac mit Apple-Chip", windows: "Für Windows laden", windowsSoon: "Windows: bald verfügbar",
-    fine: "Kostenlos und quelloffen. Ab macOS 12.", demo: "KIPic fügt ein Bild in einen Chat ein",
-    chat1: "Plakatidee für Samstag?", chat2: "Moment, ich zeig's dir", chatInput: "Nachricht", placeholder: "Beschreibe das Bild",
-    movesTitle: "Drei Handgriffe", move1: "Öffne das Fenster über jeder App.", move2: "Schreib in deinen eigenen Worten, was du sehen willst.", move3: "Klick ein Bild an, um es einzufügen, oder zieh es irgendwohin.",
-    langTitle: "Schreib, wie du sprichst", langText: "Die Sprache deines Prompts wird auf deinem Computer erkannt und vor dem Senden übersetzt. Lokale Übersetzungsmodelle decken 44 Sprachen ab und laufen offline.",
-    keysTitle: "Deine Schlüssel oder gar keine", keysText: "Nutze Gemini, OpenAI, Hugging Face oder das kostenlose Tageskontingent von Cloudflare mit deinem eigenen Schlüssel, oder lass ein Modell auf deinem Computer laufen. KIPic probiert sie in deiner Reihenfolge und wechselt, wenn eins aufgebraucht ist.",
-    privacyTitle: "Niemand dazwischen", privacyText: "Schlüssel bleiben im Schlüsselbund deines Systems und gehen nur an den Dienst, zu dem sie gehören. Es gibt kein KIPic-Konto, keinen Server und kein Tracking.",
-    releases: "Alle Versionen", license: "MIT-Lizenz", language: "Sprache",
-  },
-  es: {
-    title: "KIPic: descríbelo, haz clic y está en el chat",
-    source: "Código fuente", headline: "Descríbelo. Haz clic. Ya está en el chat.",
-    lede: "Un panel pequeño que se abre con un atajo. Escribe unas palabras en cualquier idioma, elige una de hasta cuatro imágenes y aparece en el cuadro de mensaje donde estabas escribiendo. KIPic nunca pulsa Intro.",
-    macArm: "Descargar para Mac", macArmNote: "chip de Apple", macIntel: "Mac con Intel", macApple: "Mac con chip de Apple", windows: "Descargar para Windows", windowsSoon: "Windows: muy pronto",
-    fine: "Gratis y de código abierto. macOS 12 o posterior.", demo: "KIPic pegando una imagen en un chat",
-    chat1: "¿Idea para el cartel del sábado?", chat2: "Un segundo, te enseño", chatInput: "Mensaje", placeholder: "Describe la imagen",
-    movesTitle: "Tres pasos", move1: "Abre el panel sobre cualquier aplicación.", move2: "Escribe lo que quieres ver, con tus palabras.", move3: "Haz clic en una imagen para pegarla, o arrástrala a donde quieras.",
-    langTitle: "Escribe como hablas", langText: "El idioma de tu texto se detecta en tu ordenador y se traduce antes de enviarse. Los modelos de traducción locales cubren 44 idiomas y funcionan sin conexión.",
-    keysTitle: "Tus claves, o ninguna", keysText: "Usa Gemini, OpenAI, Hugging Face o el nivel gratuito diario de Cloudflare con tu propia clave, o ejecuta un modelo en tu ordenador. KIPic los prueba en el orden que elijas y pasa al siguiente cuando uno se agota.",
-    privacyTitle: "Nadie en medio", privacyText: "Las claves se quedan en el llavero de tu sistema y solo van al servicio al que pertenecen. No hay cuenta, servidor ni seguimiento de KIPic.",
-    releases: "Todas las versiones", license: "Licencia MIT", language: "Idioma",
-  },
-  ru: {
-    title: "KIPic: опиши, нажми — и картинка в чате",
-    source: "Исходный код", headline: "Опиши. Нажми. Уже в чате.",
-    lede: "Небольшая панель, которая открывается сочетанием клавиш. Напиши несколько слов на любом языке, выбери одну из четырёх картинок — и она окажется в поле сообщения, где ты печатал. KIPic никогда не нажимает Enter.",
-    macArm: "Скачать для Mac", macArmNote: "чип Apple", macIntel: "Mac с Intel", macApple: "Mac с чипом Apple", windows: "Скачать для Windows", windowsSoon: "Windows: скоро",
-    fine: "Бесплатно и с открытым кодом. macOS 12 и новее.", demo: "KIPic вставляет картинку в чат",
-    chat1: "Есть идея для афиши на субботу?", chat2: "Секунду, покажу", chatInput: "Сообщение", placeholder: "Опиши картинку",
-    movesTitle: "Три действия", move1: "Открой панель поверх любого приложения.", move2: "Напиши своими словами, что хочешь увидеть.", move3: "Нажми на картинку, чтобы вставить, или перетащи её куда угодно.",
-    langTitle: "Пиши так, как говоришь", langText: "Язык запроса определяется на твоём компьютере, и запрос переводится до отправки. Локальные модели перевода знают 44 языка и работают без интернета.",
-    keysTitle: "Свои ключи или вообще без них", keysText: "Gemini, OpenAI, Hugging Face или бесплатный дневной лимит Cloudflare с твоим ключом — или модель прямо на компьютере. KIPic пробует их в выбранном порядке и переходит к следующему, когда лимит кончается.",
-    privacyTitle: "Никого посередине", privacyText: "Ключи хранятся в системной связке ключей и уходят только в свой сервис. У KIPic нет аккаунтов, сервера и слежки.",
-    releases: "Все версии", license: "Лицензия MIT", language: "Язык",
-  },
-  ja: {
-    title: "KIPic：書いて、クリックすれば、もうチャットに",
-    source: "ソースコード", headline: "書いて、クリック。もうチャットに。",
-    lede: "ショートカットで開く小さなパネル。どの言語でも数語書いて、最大4枚の画像から1枚を選ぶと、入力中のメッセージ欄に貼り付けられます。Enter は押しません。",
-    macArm: "Mac 版をダウンロード", macArmNote: "Apple チップ", macIntel: "Intel 搭載 Mac", macApple: "Apple チップ搭載 Mac", windows: "Windows 版をダウンロード", windowsSoon: "Windows 版は準備中",
-    fine: "無料・オープンソース。macOS 12 以降。", demo: "KIPic がチャットに画像を貼り付ける様子",
-    chat1: "土曜のポスター、何かいい案ある？", chat2: "ちょっと待って、見せるね", chatInput: "メッセージ", placeholder: "画像を説明",
-    movesTitle: "3つの操作", move1: "どのアプリの上でもパネルを開く。", move2: "見たいものを自分の言葉で書く。", move3: "画像をクリックして貼り付け、またはどこへでもドラッグ。",
-    langTitle: "話すように書く", langText: "入力の言語はお使いのコンピュータ上で判定され、送信前に翻訳されます。ローカル翻訳モデルは44言語に対応し、オフラインで動きます。",
-    keysTitle: "自分のキーで、またはキーなしで", keysText: "Gemini、OpenAI、Hugging Face、Cloudflare の無料枠を自分のキーで使うか、モデルを自分のコンピュータで動かせます。選んだ順に試し、上限に達したら次へ移ります。",
-    privacyTitle: "間に誰もいない", privacyText: "キーはシステムのキーチェーンに保存され、対応するサービスにだけ送られます。KIPic のアカウント、サーバー、トラッキングはありません。",
-    releases: "すべてのリリース", license: "MIT ライセンス", language: "言語",
-  },
-  zh: {
-    title: "KIPic：描述、点击，图片就在聊天里",
-    source: "源代码", headline: "描述一下，点一下，就在聊天里。",
-    lede: "一个用快捷键打开的小面板。用任何语言写几个词，从最多四张图片中选一张，它就会出现在你正在输入的消息框里。KIPic 从不替你按回车。",
-    macArm: "下载 Mac 版", macArmNote: "Apple 芯片", macIntel: "Intel 芯片 Mac", macApple: "Apple 芯片 Mac", windows: "下载 Windows 版", windowsSoon: "Windows 版即将推出",
-    fine: "免费开源。需要 macOS 12 或更高版本。", demo: "KIPic 把图片粘贴到聊天中",
-    chat1: "周六的海报有想法吗？", chat2: "等一下，给你看", chatInput: "消息", placeholder: "描述图片",
-    movesTitle: "三步", move1: "在任何应用上方打开面板。", move2: "用自己的话写下想看到的画面。", move3: "点击图片即可粘贴，也可以拖到任何地方。",
-    langTitle: "怎么说就怎么写", langText: "提示词的语言在你的电脑上识别，并在发送前翻译。本地翻译模型支持 44 种语言，可离线使用。",
-    keysTitle: "用你自己的密钥，或者不用密钥", keysText: "用你自己的密钥使用 Gemini、OpenAI、Hugging Face 或 Cloudflare 的每日免费额度，也可以在自己的电脑上运行模型。KIPic 按你设定的顺序尝试，额度用完就换下一个。",
-    privacyTitle: "中间没有别人", privacyText: "密钥保存在系统钥匙串中，只发送给对应的服务。KIPic 没有账号、服务器或跟踪。",
-    releases: "所有版本", license: "MIT 许可证", language: "语言",
-  },
-  ar: {
-    title: "KIPic: صِف، انقر، وتظهر في المحادثة",
-    source: "الشيفرة المصدرية", headline: "صِف. انقر. وها هي في المحادثة.",
-    lede: "لوحة صغيرة تُفتح باختصار لوحة المفاتيح. اكتب بضع كلمات بأي لغة، واختر صورة من أربع صور كحد أقصى، فتُلصق في مربع الرسالة الذي كنت تكتب فيه. لا يضغط KIPic مفتاح الإدخال أبدًا.",
-    macArm: "تنزيل لنظام Mac", macArmNote: "شريحة Apple", macIntel: "Mac بمعالج Intel", macApple: "Mac بشريحة Apple", windows: "تنزيل لنظام Windows", windowsSoon: "Windows: قريبًا",
-    fine: "مجاني ومفتوح المصدر. macOS 12 أو أحدث.", demo: "KIPic يلصق صورة في محادثة",
-    chat1: "فكرة لملصق يوم السبت؟", chat2: "لحظة، سأريك", chatInput: "رسالة", placeholder: "صِف الصورة",
-    movesTitle: "ثلاث خطوات", move1: "افتح اللوحة فوق أي تطبيق.", move2: "اكتب ما تريد رؤيته بكلماتك.", move3: "انقر على صورة لتلصقها، أو اسحبها إلى أي مكان.",
-    langTitle: "اكتب كما تتكلم", langText: "تُكتشف لغة طلبك على جهازك ويُترجم قبل إرساله. تغطي نماذج الترجمة المحلية 44 لغة وتعمل دون اتصال.",
-    keysTitle: "مفاتيحك، أو بلا مفاتيح", keysText: "استخدم Gemini أو OpenAI أو Hugging Face أو الحصة اليومية المجانية من Cloudflare بمفتاحك، أو شغّل نموذجًا على جهازك. يجربها KIPic بالترتيب الذي تختاره وينتقل إلى التالي حين تنفد حصة أحدها.",
-    privacyTitle: "لا أحد في المنتصف", privacyText: "تبقى المفاتيح في سلسلة مفاتيح نظامك ولا تُرسل إلا إلى الخدمة التي تخصها. لا حساب ولا خادم ولا تتبع لدى KIPic.",
-    releases: "كل الإصدارات", license: "رخصة MIT", language: "اللغة",
-  },
-};
-
-for (const l of Object.keys(S)) Object.assign(T[l], S[l]);
 
 // İstem örnekleri: hero'da yazılan ve dil bölümünde listelenen.
 const PROMPTS = [
@@ -125,28 +17,111 @@ const PROMPTS = [
 ];
 
 // ---- Dil ----
-const supported = Object.keys(T);
-const pick = () => {
-  const saved = localStorage.getItem("lang");
-  if (saved && T[saved]) return saved;
-  for (const l of navigator.languages ?? [navigator.language]) {
-    const code = l.toLowerCase().split("-")[0];
-    if (T[code]) return code;
-  }
-  return "en";
+// Elle çevrilen diller (i18n/<kod>.js), kendi adlarıyla. Yeni dil: dosyasını ekle, buraya yaz.
+const LANGS = {
+  en: "English", de: "Deutsch", es: "Español", fr: "Français", id: "Bahasa Indonesia", it: "Italiano",
+  nl: "Nederlands", pl: "Polski", pt: "Português", sv: "Svenska", vi: "Tiếng Việt", tr: "Türkçe",
+  ru: "Русский", uk: "Українська", he: "עברית", ar: "العربية", fa: "فارسی", hi: "हिन्दी",
+  ko: "한국어", ja: "日本語", "zh-Hans": "简体中文", "zh-Hant": "繁體中文",
 };
-let lang = pick();
-const t = (k) => T[lang][k] ?? T.en[k];
+const RTL = new Set(["ar", "he", "fa"]);
+// Kalan diller Google Çeviri'nin aracı sayfasında açılır; siteye Google betiği girmez, ancak ziyaretçi seçerse gidilir.
+const GOOGLE = "af am az be bg bn bs ca cs cy da el et eu fi ga gl gu hr hu hy is ka kk km kn ky lo lt lv mk ml mn mr ms mt my ne no pa ps ro si sk sl so sq sr sw ta te tg th tk tl ug ur uz yi zu".split(" ");
+const SITE = "https://kipic.gamehost.dev/";
+// Google'ın aracı sayfasındayken metin İngilizce kalmalı ki ondan çevrilsin.
+const proxied = location.hostname.endsWith(".translate.goog");
+
+const match = (tag) => {
+  const [base, ...rest] = tag.toLowerCase().split("-");
+  if (base === "zh") return rest.some((p) => ["hant", "tw", "hk", "mo"].includes(p)) ? "zh-Hant" : "zh-Hans";
+  const code = { iw: "he", in: "id", nb: "no", nn: "no", fil: "tl" }[base] ?? base;
+  return LANGS[code] ? code : null;
+};
+const browser = navigator.languages?.length ? navigator.languages : [navigator.language || "en"];
+const asked = new URLSearchParams(location.search).get("lang");
+let saved = localStorage.getItem("lang");
+if (saved === "zh") saved = "zh-Hans";
+// Sıra: ?lang= bağlantısı, ziyaretçinin seçimi, tarayıcı dilleri, İngilizce.
+const pick = () => [asked, saved].find((l) => LANGS[l]) ?? browser.map(match).find(Boolean) ?? "en";
+
+let lang = "en";
+let dict = en;
+const t = (k) => dict[k] ?? en[k];
+
+let latest = 0;
+async function setLang(code) {
+  const turn = ++latest;
+  let next = en;
+  if (code !== "en") {
+    try { next = (await import(`./i18n/${code}.js`)).default; } catch { code = "en"; }
+  }
+  if (turn !== latest) return; // Bu arada başka dil seçildi.
+  lang = code;
+  dict = next;
+  translate();
+}
 
 function translate() {
   document.documentElement.lang = lang;
-  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.documentElement.dir = RTL.has(lang) ? "rtl" : "ltr";
   document.title = t("title");
+  document.querySelector('meta[name="description"]').content = t("lede");
   for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
   for (const el of document.querySelectorAll("[data-i18n-aria]")) el.setAttribute("aria-label", t(el.dataset.i18nAria));
   prompt.dataset.placeholder = t("placeholder");
+  select.value = lang;
   drawDownloads();
   drawStatus();
+}
+
+const googleUrl = (to) => `https://translate.google.com/translate?sl=en&tl=${to}&u=${encodeURIComponent(SITE)}`;
+const nameOf = (code) => {
+  try {
+    const name = new Intl.DisplayNames([code], { type: "language" }).of(code);
+    return name && name !== code ? name.charAt(0).toLocaleUpperCase(code) + name.slice(1) : new Intl.DisplayNames(["en"], { type: "language" }).of(code);
+  } catch { return code; }
+};
+
+const select = document.getElementById("lang");
+const option = (value, label, code) => Object.assign(document.createElement("option"), { value, textContent: label, lang: code });
+const own = document.createElement("optgroup");
+own.label = "KIPic";
+own.append(...Object.entries(LANGS).map(([code, name]) => option(code, name, code)));
+const more = document.createElement("optgroup");
+more.label = "Google Translate";
+more.append(...GOOGLE.map((code) => [code, nameOf(code)]).sort((a, b) => a[1].localeCompare(b[1])).map(([code, name]) => option(`g:${code}`, name, code)));
+select.append(own, more);
+select.addEventListener("change", () => {
+  const v = select.value;
+  if (v.startsWith("g:")) {
+    select.value = lang;
+    location.href = googleUrl(v.slice(2));
+    return;
+  }
+  localStorage.setItem("lang", v);
+  if (proxied) { location.href = `${SITE}?lang=${v}`; return; }
+  document.getElementById("offer").hidden = true;
+  if (asked) history.replaceState(null, "", location.pathname + location.hash);
+  void setLang(v);
+});
+// Geri tuşuyla dönünce seçici sayfanın dilini göstersin.
+addEventListener("pageshow", () => { select.value = lang; });
+
+// Tarayıcının ilk dili elle çevrilmemişse Google Çeviri önerilir (kendiliğinden gidilmez).
+function offerGoogle() {
+  const [base] = browser[0].toLowerCase().split("-");
+  if (proxied || match(browser[0]) || LANGS[asked] || LANGS[saved] || localStorage.getItem("noOffer")) return;
+  const code = { nb: "no", nn: "no", fil: "tl" }[base] ?? base;
+  if (!GOOGLE.includes(code)) return;
+  const box = document.getElementById("offer");
+  box.querySelector("p").textContent = en.offer.replace("{lang}", nameOf(code));
+  const link = box.querySelector("a");
+  link.textContent = en.offerGo;
+  link.href = googleUrl(code);
+  const close = box.querySelector("button");
+  close.setAttribute("aria-label", en.dismiss);
+  close.addEventListener("click", () => { localStorage.setItem("noOffer", "1"); box.hidden = true; });
+  box.hidden = false;
 }
 
 // ---- Deneme durumu ----
@@ -188,14 +163,6 @@ function drawStatus() {
     return tr;
   }));
 }
-const select = document.getElementById("lang");
-select.value = lang;
-select.addEventListener("change", () => {
-  lang = select.value;
-  localStorage.setItem("lang", lang);
-  translate();
-});
-
 // ---- Örnek istemler ----
 const samples = document.getElementById("samples");
 for (const p of PROMPTS) {
@@ -333,7 +300,7 @@ async function round(item) {
   shots.forEach((s) => { s.className = "shot"; s.innerHTML = ""; });
   prompt.textContent = "";
   prompt.lang = item.lang;
-  prompt.dir = item.lang === "ar" ? "rtl" : "ltr";
+  prompt.dir = RTL.has(item.lang) ? "rtl" : "ltr";
   panel.classList.remove("grown");
   pointer.style.opacity = "0";
   await wait(500);
@@ -343,7 +310,7 @@ async function round(item) {
   prompt.classList.add("typing");
   for (const ch of [...item.text]) {
     prompt.textContent += ch;
-    await wait(item.lang === "ja" || item.lang === "zh" ? 110 : 42);
+    await wait(/^(ja|zh|ko)/.test(item.lang) ? 110 : 42);
   }
   prompt.classList.remove("typing");
   await wait(250);
@@ -378,22 +345,25 @@ function translateChat() {
 }
 
 async function loop() {
+  // Sayfanın dilindeki örnekle başla; hazır örneği olmayan dil kendi "sample" cümlesini yazar.
+  const known = PROMPTS.findIndex((p) => p.lang === (lang === "zh-Hans" ? "zh" : lang));
+  const first = known >= 0 ? PROMPTS[known] : { lang, text: t("sample") ?? PROMPTS.at(-1).text, scene: "cat" };
   if (reduced) {
-    prompt.textContent = PROMPTS[0].text;
+    prompt.textContent = first.text;
     panel.classList.add("grown");
-    shots.forEach((s, i) => { s.classList.add("ready"); s.innerHTML = scene("cat", i); });
+    shots.forEach((s, i) => { s.classList.add("ready"); s.innerHTML = scene(first.scene, i); });
     return;
   }
-  // Sayfanın diliyle başla, sonra hepsini dolaş.
-  let i = Math.max(0, PROMPTS.findIndex((p) => p.lang === lang));
-  for (;;) {
+  await ready();
+  await round(first);
+  for (let i = known + 1; ; i++) {
     await ready();
     await round(PROMPTS[i % PROMPTS.length]);
-    i++;
   }
 }
 
-translate();
+await setLang(proxied ? "en" : pick());
+offerGoogle();
 void loadRelease();
 void loadArch();
 void loop();

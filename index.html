@@ -17,9 +17,22 @@
 </head>
 <body>
   <header class="bar">
-    <a class="brand" href="/" aria-label="KIPic"><img src="/logo.svg" alt="" width="32" height="32"><span>KIPic</span></a>
-    <a class="bar-link" href="https://github.com/nFluDev/KIPic" data-i18n="source">Source code</a>
+    <a class="brand" href="/" aria-label="KIPic" translate="no"><img src="/logo.svg" alt="" width="32" height="32"><span>KIPic</span></a>
+    <div class="bar-end">
+      <a class="bar-link" href="https://github.com/nFluDev/KIPic" data-i18n="source">Source code</a>
+      <label class="lang-pick" translate="no">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.3 3 14.7 0 18M12 3c-3 3.3-3 14.7 0 18"/></svg>
+        <span class="sr" data-i18n="language">Language</span>
+        <select id="lang"></select>
+      </label>
+    </div>
   </header>
+
+  <aside class="offer" id="offer" translate="no" hidden>
+    <p></p>
+    <a href="/"></a>
+    <button type="button">×</button>
+  </aside>
 
   <main>
     <section class="hero">
@@ -35,7 +48,7 @@
 
       <figure class="stage" aria-label="Demo" data-i18n-aria="demo">
         <div class="chat" aria-hidden="true">
-          <div class="chat-head"><span class="avatar">D</span><b>Deniz</b></div>
+          <div class="chat-head"><span class="avatar" translate="no">D</span><b translate="no">Deniz</b></div>
           <div class="chat-body" id="chat-body">
             <p class="msg them" data-i18n="chat1">Poster idea for Saturday?</p>
             <p class="msg me" data-i18n="chat2">One sec, I'll show you</p>
@@ -45,7 +58,7 @@
         <div class="panel away" id="panel" aria-hidden="true">
           <div class="panel-row">
             <img src="/logo.svg" alt="" width="22" height="22">
-            <span class="prompt" id="prompt"></span>
+            <span class="prompt" id="prompt" translate="no"></span>
             <span class="counts"><i>1</i><i class="on">2</i><i>3</i><i>4</i></span>
             <span class="go"><svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></span>
           </div>
@@ -58,7 +71,7 @@
     <section class="moves">
       <h2 data-i18n="movesTitle">Three moves</h2>
       <ol>
-        <li><span class="keys" id="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd></span><p data-i18n="move1">Open the panel over any app.</p></li>
+        <li><span class="keys" id="keys" translate="no"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd></span><p data-i18n="move1">Open the panel over any app.</p></li>
         <li><span class="keys"><kbd>Aa</kbd></span><p data-i18n="move2">Write what you want to see, in your own words.</p></li>
         <li><span class="keys"><kbd class="click"></kbd></span><p data-i18n="move3">Click an image to paste it, or drag it anywhere.</p></li>
       </ol>
@@ -69,7 +82,7 @@
         <h2 data-i18n="langTitle">Write the way you talk</h2>
         <p data-i18n="langText">Your prompt's language is detected on your computer and translated before it is sent. Local translation models cover 44 languages and work offline.</p>
       </div>
-      <ul class="samples" id="samples" aria-label="Example prompts"></ul>
+      <ul class="samples" id="samples" aria-label="Example prompts" translate="no"></ul>
     </section>
 
     <section class="pair">
@@ -104,13 +117,6 @@
     <a href="https://github.com/nFluDev/KIPic" data-i18n="source">Source code</a>
     <a href="https://github.com/nFluDev/KIPic/releases" data-i18n="releases">All releases</a>
     <a href="https://github.com/nFluDev/KIPic/blob/main/LICENSE" data-i18n="license">MIT license</a>
-    <label class="lang-pick"><span class="sr" data-i18n="language">Language</span>
-      <select id="lang">
-        <option value="en">English</option><option value="tr">Türkçe</option><option value="de">Deutsch</option>
-        <option value="es">Español</option><option value="ru">Русский</option><option value="ja">日本語</option>
-        <option value="zh">中文</option><option value="ar">العربية</option>
-      </select>
-    </label>
   </footer>
   <script src="/site.js" type="module"></script>
 </body>
