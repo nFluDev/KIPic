@@ -1,5 +1,15 @@
 # KIPic
 
+## Yayın kuralı (zorunlu, 29 Aralık 2026'dan beri)
+
+- **Sunucuda derleme yapılmaz.** İmaj geliştiricinin Mac'inde derlenip sunucuya gönderilir.
+- **GitHub'a göndermek yayın değildir.** Dokploy'da otomatik yayın kapalı; uygulama hazır imajdan çalışır.
+- Yayın: değişikliği commit'le, `site` dalına gönder, sonra `~/gamehost-deploy/deploy.sh kipic` çalıştır. Betik GitHub'daki dalı derler; gönderilmemiş değişiklik yayına çıkmaz.
+- Dokploy'da kaynağı GitHub'dan derlemeye geri çevirme, otomatik yayını açma, sunucuda `docker build` çalıştırma.
+- Yayından sonra canlı adresin açıldığını denetle.
+- Bu kural `site` dalındaki web sitesi (kipic.gamehost.dev) içindir; masaüstü uygulamasının sürümleri ayrıdır.
+
+
 Kısayolla açılan küçük panel: metin → 1-4 görsel → tıkla, sohbet kutusuna fotoğraf olarak yapıştır (Enter'a basma).
 Kullanıcıyla Türkçe konuş. Kararlar ve aşamalar: docs/PLAN.md. Model dosyaları: docs/MODELLER.md.
 Görünen her metin `locales/*.json`'da (arayüz `t()`, Rust `t!`); yeni metin eklerken 8 dosyanın hepsine yaz, `cargo test i18n` denetler.
